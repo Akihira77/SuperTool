@@ -340,7 +340,11 @@ export async function saveOfficeEdits(
   const temp = resolved + '.tmp-' + process.pid + '-' + randomUUID();
   try {
     await writeFile(temp, buildZip(items));
-    if (info) await chmod(temp, info.mode & 0o777).catch(() => undefined);
+    if (info) {
+      await chmod(temp, info.mode & 0o777).catch((err) => {
+        console.warn('[super-tool] chmod berkas office gagal: ' + (err as Error).message);
+      });
+    }
     await rename(temp, resolved);
   } catch (err) {
     await unlink(temp).catch(() => undefined);

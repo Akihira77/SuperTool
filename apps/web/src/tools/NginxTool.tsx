@@ -355,6 +355,7 @@ export default function NginxTool() {
             </div>
             {notice ? (
               <Panel
+                role={notice.ok ? 'status' : 'alert'}
                 className={cn(
                   'mono max-h-40 shrink-0 overflow-auto rounded-none border-x-0 border-b-0 border-t p-2 text-[12px] whitespace-pre-wrap',
                   notice.ok ? 'border-ok/30 text-ok' : 'border-bad/30 text-bad',
@@ -402,7 +403,7 @@ export default function NginxTool() {
                   <Spinner /> {t('nginx.explainLoading')}
                 </div>
               ) : explain.error ? (
-                <p className="p-2 text-sm text-bad">{explain.error}</p>
+                <p role="alert" className="p-2 text-sm text-bad">{explain.error}</p>
               ) : (
                 <div className="md text-[14px]" dangerouslySetInnerHTML={{ __html: renderMarkdown(explain.text, { done: t('markdown.taskDone'), open: t('markdown.taskOpen'), code: t('markdown.codeBlock') }, { headingOffset: 1 }) }} />
               )}
@@ -452,7 +453,9 @@ export default function NginxTool() {
       ) : null}
       <Dialog
         open={newOpen}
-        onClose={() => setNewOpen(false)}
+        onClose={() => {
+          if (!creating) setNewOpen(false);
+        }}
         size="sm"
         labelledBy="nginx-new-title"
         initialFocusRef={newNameRef}
@@ -484,12 +487,12 @@ export default function NginxTool() {
             />
           </label>
           {newError ? (
-            <p id="nginx-new-error" role="alert" className="text-[12.5px] text-bad">
+            <p id="nginx-new-error" role="alert" className="field-error">
               {newError}
             </p>
           ) : null}
           <div className="flex justify-end gap-2">
-            <Button variant="subtle" onClick={() => setNewOpen(false)}>
+            <Button variant="subtle" disabled={creating} onClick={() => setNewOpen(false)}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="primary" loading={creating} disabled={!newName.trim()}>

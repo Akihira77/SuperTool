@@ -191,19 +191,21 @@ export function CopyButton({
   size?: 'sm' | 'md';
 }) {
   const { t } = useI18n();
-  const [done, setDone] = useState(false);
+  const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle');
   return (
     <button
       type="button"
-      className={cn('btn', size === 'sm' && 'btn-sm')}
+      className={cn('btn', size === 'sm' && 'btn-sm', state === 'failed' && 'border-bad/50 text-bad')}
       onClick={async () => {
-        if (!(await copyText(text))) return;
-        setDone(true);
-        setTimeout(() => setDone(false), 1200);
+        const ok = await copyText(text);
+        setState(ok ? 'done' : 'failed');
+        setTimeout(() => setState('idle'), 1200);
       }}
     >
-      <Icon name={done ? 'check' : 'copy'} size={size === 'sm' ? 12 : 14} />
-      {done ? t('common.copied') : (label ?? t('common.copy'))}
+      <Icon name={state === 'done' ? 'check' : 'copy'} size={size === 'sm' ? 12 : 14} />
+      <span aria-live="polite">
+        {state === 'done' ? t('common.copied') : state === 'failed' ? t('common.copyFailed') : (label ?? t('common.copy'))}
+      </span>
     </button>
   );
 }

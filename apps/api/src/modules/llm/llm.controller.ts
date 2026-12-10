@@ -184,7 +184,7 @@ export class LlmController {
           ],
         }),
       },
-      body?.apiKey,
+      String(body?.apiKey ?? '').trim().slice(0, 500),
     );
 
     const text = await response.text();

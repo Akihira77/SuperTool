@@ -91,8 +91,11 @@ export default function NotesTool() {
   const [matchIndex, setMatchIndex] = useState(0);
   const [jumpTick, setJumpTick] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const timer = useRef<number | undefined>(undefined);
   const bodyLimitWarned = useRef(false);
+  const pendingSave = useRef<Note | null>(null);
+  const saveErrorShown = useRef(false);
   const openSeq = useRef(0);
   const searchStarted = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -129,14 +132,44 @@ export default function NotesTool() {
   const activeMatch = bodyMatchCount ? matchIndex % bodyMatchCount : 0;
   const gutterHeights = lineHeights.length === bodyLines.length ? lineHeights : bodyLines.map(() => 28);
 
-  const open = useCallback(async (id: string) => {
-    const seq = ++openSeq.current;
-    const note = await api.get<Note>('/notes/' + id);
-    // Klik cepat A lalu B: respons A yang datang terlambat tidak boleh menimpa B.
-    if (seq !== openSeq.current) return;
-    setActive(note);
-    setStatus('idle');
-  }, []);
+  const save = useCallback(
+    async (note: Note): Promise<boolean> => {
+      setStatus('saving');
+      try {
+        await api.put('/notes/' + note.id, { title: note.title, body: note.body });
+        setStatus('saved');
+        saveErrorShown.current = false;
+        return true;
+      } catch (err) {
+        setStatus('error');
+        if (!saveErrorShown.current) {
+          saveErrorShown.current = true;
+          toast(apiErrorText(err, t('err.save')), 'error');
+        }
+        return false;
+      }
+    },
+    [t, toast],
+  );
+
+  const open = useCallback(
+    async (id: string) => {
+      if (pendingSave.current) {
+        const pending = pendingSave.current;
+        pendingSave.current = null;
+        window.clearTimeout(timer.current);
+        if (!(await save(pending))) return;
+      }
+      const seq = ++openSeq.current;
+      const note = await api.get<Note>('/notes/' + id);
+      // Klik cepat A lalu B: respons A yang datang terlambat tidak boleh menimpa B.
+      if (seq !== openSeq.current) return;
+      setActive(note);
+      setStatus('idle');
+      bodyLimitWarned.current = false;
+    },
+    [save],
+  );
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -163,13 +196,17 @@ export default function NotesTool() {
     const suffix = params.toString();
     const list = await api.get<NoteMeta[]>('/notes' + (suffix ? '?' + suffix : ''));
     setNotes(list);
+    setLoadError('');
     return list;
   }, []);
 
   useEffect(() => {
     fetchNotes('', 'all')
       .then((list) => (list.length ? open(list[0].id) : null))
-      .catch(() => setStatus('error'))
+      .catch((err) => {
+        setStatus('error');
+        setLoadError(apiErrorText(err, 'Gagal memuat catatan'));
+      })
       .finally(() => setLoading(false));
   }, [fetchNotes, open]);
 
@@ -179,7 +216,10 @@ export default function NotesTool() {
       return;
     }
     const id = window.setTimeout(() => {
-      fetchNotes(query, scope).catch(() => setStatus('error'));
+      fetchNotes(query, scope).catch((err) => {
+        setStatus('error');
+        setLoadError(apiErrorText(err, 'Gagal memuat catatan'));
+      });
     }, 250);
     return () => window.clearTimeout(id);
   }, [fetchNotes, query, scope]);
@@ -245,20 +285,6 @@ export default function NotesTool() {
     syncHighlight();
   }, [jumpTick, activeMatch, bodyMatchCount, syncHighlight]);
 
-  const save = useCallback(
-    (note: Note) => {
-      setStatus('saving');
-      api
-        .put('/notes/' + note.id, { title: note.title, body: note.body })
-        .then(() => setStatus('saved'))
-        .catch((err) => {
-          setStatus('error');
-          toast(apiErrorText(err, t('err.save')), 'error');
-        });
-    },
-    [t, toast],
-  );
-
   const patch = (partial: Partial<Pick<Note, 'title' | 'body'>>) => {
     if (!active) return;
     const next = { ...active, ...partial };
@@ -272,8 +298,14 @@ export default function NotesTool() {
     }
     setActive(next);
     setNotes((prev) => prev.map((item) => (item.id === next.id ? { ...item, title: next.title, updatedAt: Date.now() } : item)));
+    pendingSave.current = next;
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => save(next), 600);
+    if (next.body.length > 1_000_000) return;
+    timer.current = window.setTimeout(() => {
+      const pending = pendingSave.current;
+      pendingSave.current = null;
+      if (pending) void save(pending);
+    }, 600);
   };
 
   const create = async () => {
@@ -283,6 +315,8 @@ export default function NotesTool() {
       await fetchNotes(query, scope);
       setActive(note);
       setStatus('idle');
+      bodyLimitWarned.current = false;
+      saveErrorShown.current = false;
       // Catatan baru langsung siap diganti namanya, tanpa klik tambahan.
       requestAnimationFrame(() => {
         titleRef.current?.focus();
@@ -418,6 +452,24 @@ export default function NotesTool() {
             {loading ? (
               <div className="flex justify-center p-6">
                 <Spinner />
+              </div>
+            ) : loadError ? (
+              <div className="px-2 py-3">
+                <p role="alert" className="field-error">{loadError}</p>
+                <Button
+                  size="sm"
+                  icon="refresh"
+                  className="mt-2"
+                  onClick={() => {
+                    setLoading(true);
+                    fetchNotes(query, scope)
+                      .then((list) => (list.length && !active ? open(list[0].id) : null))
+                      .catch((err) => setLoadError(apiErrorText(err, 'Gagal memuat catatan')))
+                      .finally(() => setLoading(false));
+                  }}
+                >
+                  {t('common.retry')}
+                </Button>
               </div>
             ) : notes.length === 0 ? (
               <Empty icon="notes" text={query.trim() ? t('notes.noResults') : t('notes.none')} />

@@ -57,6 +57,13 @@ export default function HttpTab() {
   const [saveName, setSaveName] = useState('');
   const [activeSaved, setActiveSaved] = useState('');
   const savedSeq = useRef(0);
+
+  useEffect(
+    () => () => {
+      savedSeq.current += 1;
+    },
+    [],
+  );
   const [collectionId, setCollectionId] = useState('');
   const [newCollection, setNewCollection] = useState('');
   const [envId, setEnvId] = useState(() => localStorage.getItem(ENV_KEY) ?? '');
@@ -331,6 +338,7 @@ export default function HttpTab() {
               key={item.id}
               type="button"
               onClick={() => {
+                savedSeq.current += 1;
                 setMethod(item.method);
                 setUrl(item.url);
                 setError('');
@@ -492,7 +500,7 @@ export default function HttpTab() {
           </Field>
         ) : null}
 
-        {error ? <div className="text-[13px] text-bad">{error}</div> : null}
+        {error ? <div role="alert" className="field-error">{error}</div> : null}
 
         {reply ? (
           <div className="flex min-h-0 flex-col gap-2">

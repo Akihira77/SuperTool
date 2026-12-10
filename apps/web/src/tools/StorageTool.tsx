@@ -343,6 +343,11 @@ export default function StorageTool() {
           {loading ? t('storage.scanning') : t('storage.scan')}
         </Button>
       </PageHeader>
+      {error && data ? (
+        <div role="alert" className="border-b border-bad/30 bg-bad/10 px-4 py-2 text-[13px] text-bad">
+          {error}
+        </div>
+      ) : null}
 
       <div className="min-h-0 flex-1 overflow-auto p-3 md:p-5">
         {loading && !data ? (
@@ -461,7 +466,6 @@ export default function StorageTool() {
               ) : null}
             </Card>
 
-            {error ? <div role="alert" className="text-[13px] text-bad">{error}</div> : null}
           </div>
         ) : null}
       </div>

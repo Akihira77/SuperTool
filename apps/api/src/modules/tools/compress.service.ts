@@ -260,6 +260,7 @@ export class CompressService {
         .toBuffer();
       embedded = await doc.embedJpg(buffer);
     }
+    if (signal?.aborted) throw new Error('Dibatalkan');
     const page = doc.addPage([embedded.width, embedded.height]);
     page.drawImage(embedded, { x: 0, y: 0, width: embedded.width, height: embedded.height });
     const dest = replaceName(source, '-conv', 'pdf');
@@ -283,6 +284,7 @@ export class CompressService {
     let first = prefix + '-1.png';
     if (target === 'jpg' || target === 'jpeg') first = prefix + '-1.jpg';
     if (target === 'webp') {
+      if (signal?.aborted) throw new Error('Dibatalkan');
       const png = prefix + '-1.png';
       await sharp(png).webp({ quality: 85 }).toFile(prefix + '-1.webp');
       first = prefix + '-1.webp';

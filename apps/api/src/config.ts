@@ -27,7 +27,8 @@ function positiveMs(raw: string | undefined, fallback: number): number {
 
 function downloadSize(raw: string | undefined): string {
   const trimmed = (raw ?? '').trim();
-  return /^\d+(?:\.\d+)?\s*(?:[KMGT]iB|[KMGT]B|B)?$/i.test(trimmed) ? trimmed : '16GiB';
+  const match = /^(\d+(?:\.\d+)?)\s*(?:[KMGT]iB|[KMGT]B|B)?$/i.exec(trimmed);
+  return match && Number(match[1]) > 0 ? trimmed : '16GiB';
 }
 
 export const cfg = {

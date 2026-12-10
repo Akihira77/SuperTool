@@ -144,7 +144,6 @@ export class DevService {
       reading = true;
       try {
         const info = await stat(abs);
-        failures = 0;
         if (info.size < offset) {
           offset = 0;
           send({ reset: true });
@@ -159,6 +158,7 @@ export class DevService {
           for (const line of buffer.toString('utf8').split('\n')) {
             if (line) send({ line });
           }
+          failures = 0;
         } finally {
           // Read bisa gagal (berkas diputar ulang/rotasi); fd tetap harus ditutup.
           await handle.close().catch(() => undefined);
@@ -168,7 +168,10 @@ export class DevService {
         if (failures === 5) {
           this.logger.warn('Stream log gagal membaca ' + abs + ': ' + (err as Error).message);
         }
-        if (failures >= 10) stop();
+        if (failures >= 10) {
+          send({ error: 'Stream log berhenti membaca berkas' });
+          stop();
+        }
       } finally {
         reading = false;
       }

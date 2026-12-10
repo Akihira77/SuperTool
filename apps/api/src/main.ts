@@ -47,7 +47,7 @@ async function bootstrap() {
       // frame-src longgar disengaja: UrlTool/proxy memang membenamkan situs lain.
       res.setHeader(
         'content-security-policy',
-        "connect-src 'self'; frame-src 'self' * blob: data:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+        "connect-src 'self'; frame-src 'self' * blob: data: chrome-extension:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
       );
     }
     next();

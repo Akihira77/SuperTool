@@ -138,7 +138,7 @@ export function ProjectPicker({ right, onMenu, menuOpen = false }: { right?: Rea
                     <span className="block truncate text-ink/85">{projectName(path)}</span>
                     <span className="mono block truncate text-[12.5px] text-muted/70">{path}</span>
                   </button>
-                  <button type="button" role="menuitem" className="cursor-pointer px-1 text-muted [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 hover:text-bad" onClick={() => forget(path)} title={t('project.forget')} aria-label={t('project.forget')}>
+                  <button type="button" role="menuitem" className="grid size-6 shrink-0 cursor-pointer place-items-center text-muted [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 hover:text-bad" onClick={() => forget(path)} title={t('project.forget')} aria-label={t('project.forget')}>
                     <Icon name="x" size={11} />
                   </button>
                 </div>

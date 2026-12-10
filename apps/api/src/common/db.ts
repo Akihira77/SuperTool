@@ -499,6 +499,9 @@ db.exec(`
 db.exec(WORKSPACE_SCHEMA);
 db.exec(HTTP_SCHEMA);
 db.exec('PRAGMA user_version = ' + SCHEMA_VERSION);
+// WAL/SHM mungkin baru lahir saat tulis skema pertama; kunci sesudahnya juga.
+chmodBestEffort(file + '-wal', 0o600);
+chmodBestEffort(file + '-shm', 0o600);
 
 /** Salinan utuh database saat start — murah, dan menyelamatkan data kalau file rusak. */
 const backupFile = file + '.bak';
@@ -874,6 +877,8 @@ export function replaceDatabase(source: string, deps: ReplaceOptions = {}): { ok
     } catch {
       throw new Error('Gagal mengonfigurasi database baru');
     }
+    chmodBestEffort(file + '-wal', 0o600);
+    chmodBestEffort(file + '-shm', 0o600);
     try {
       io.migrate(next);
     } catch {
@@ -997,6 +1002,9 @@ export function replaceDatabase(source: string, deps: ReplaceOptions = {}): { ok
         if (existsSync(file)) {
           db = new DatabaseSync(file);
           configureDb(db);
+          chmodBestEffort(file, 0o600);
+          chmodBestEffort(file + '-wal', 0o600);
+          chmodBestEffort(file + '-shm', 0o600);
           io.onRollback('old-db-opened');
         }
         io.remove(restoreIncoming);

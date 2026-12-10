@@ -138,6 +138,12 @@ export class FilesController {
     if (ext === 'svg' || ext === 'svgz' || ext === 'html' || ext === 'htm' || ext === 'xml' || ext === 'xhtml') {
       res.setHeader('Content-Security-Policy', 'sandbox');
     }
+    if (ext === 'pdf') {
+      // Header keamanan global (frame-ancestors 'none' + XFO DENY) ikut menempel
+      // pada respons ini dan memblokir pratinjau PDF dalam iframe sama-origin.
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
     res.setHeader(
       'Content-Disposition',
       (download === '1' ? 'attachment' : 'inline') + '; filename="' + fallback + '"; filename*=UTF-8\'\'' + encoded,

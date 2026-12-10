@@ -200,6 +200,8 @@ export class AuthService {
     this.sweep(now);
     const entry = this.attempts.get(ip);
     if (!entry || entry.until < now) {
+      // Penuh oleh entri terkunci aktif: jangan tumbuh tanpa batas melebihi cap.
+      if (this.attempts.size >= MAX_TRACKED_IPS) return;
       this.attempts.set(ip, { count: 1, until: now + WINDOW_MS });
       return;
     }

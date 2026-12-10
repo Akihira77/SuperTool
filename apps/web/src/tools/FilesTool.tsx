@@ -1081,7 +1081,7 @@ export default function FilesTool() {
                         </button>
                       </th>
                     ))}
-                    <th className="w-[7.25rem] border-b border-line px-3 py-2 text-right font-medium">{t('files.action')}</th>
+                    <th className="border-b border-line px-3 py-2 text-right font-medium">{t('files.action')}</th>
                   </tr>
                 </thead>
                 <tbody>

@@ -76,7 +76,7 @@
     }
   }
   ::placeholder {
-    color: color-mix(in srgb, var(--color-muted) 62%, transparent);
+    color: color-mix(in srgb, var(--color-muted) 80%, transparent);
   }
   * {
     scrollbar-width: thin;
@@ -211,7 +211,8 @@
 
   @media (pointer: coarse) {
     .icon-btn-xs,
-    .icon-btn-sm {
+    .icon-btn-sm,
+    .icon-btn-md {
       width: 2.25rem;
       height: 2.25rem;
     }

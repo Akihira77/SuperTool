@@ -467,7 +467,8 @@ export default function CalendarTool() {
       if (authUrl.protocol !== 'https:' || authUrl.hostname !== 'accounts.google.com') {
         throw new Error(t('calendar.failed'));
       }
-      const popup = window.open(authUrl.toString(), '_blank', 'noopener');
+      const popup = window.open(authUrl.toString(), '_blank');
+      if (popup) popup.opener = null;
       if (!popup) {
         window.location.href = authUrl.toString();
         return;

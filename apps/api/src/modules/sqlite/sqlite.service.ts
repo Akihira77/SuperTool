@@ -11,6 +11,7 @@ const READ_ONLY = /^(select|with|pragma|explain)\b/i;
 /** Tabel berisi kredensial sesi & token Google: tidak pernah ditampilkan viewer. */
 const HIDDEN_TABLES = new Set(['account', 'google_tokens']);
 const HIDDEN_TABLE_REF = /\b(account|google_tokens)\b/i;
+const QUOTED_HIDDEN_REF = /['"`[]\s*(account|google_tokens)\s*['"`\]]/i;
 
 function stripSqlLiterals(sql: string): string {
   return sql
@@ -108,7 +109,7 @@ export class SqliteService {
     if (text.replace(/;\s*$/, '').includes(';')) {
       throw new BadRequestException('Satu perintah per query');
     }
-    if (HIDDEN_TABLE_REF.test(stripSqlLiterals(text))) {
+    if (QUOTED_HIDDEN_REF.test(text) || HIDDEN_TABLE_REF.test(stripSqlLiterals(text))) {
       throw new BadRequestException('Tabel tersebut tidak boleh diakses lewat penampil ini');
     }
     const db = this.open();

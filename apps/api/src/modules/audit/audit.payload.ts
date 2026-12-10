@@ -31,7 +31,9 @@ function shouldRedact(key: string): boolean {
 
 function isSecretHeaderName(name: string): boolean {
   const normalized = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return ['authorization', 'cookie', 'apikey', 'token', 'secret', 'hmac'].some((part) => normalized.includes(part));
+  return ['authorization', 'cookie', 'apikey', 'token', 'secret', 'hmac', 'password', 'passwd'].some((part) =>
+    normalized.includes(part),
+  );
 }
 
 function truncate(value: string): string {
@@ -71,7 +73,10 @@ export function serializeAuditPayload(value: unknown): string {
       // Header berbentuk {key|name|header, value}: nilai header sensitif wajib diredaksi walau
       // nama field-nya polos ('value' tidak ada di daftar rahasia).
       const headerName = [record.key, record.name, record.header].find((value) => typeof value === 'string') as string | undefined;
-      const isSecretHeader = headerName !== undefined && isSecretHeaderName(headerName) && 'value' in record;
+      const isSecretHeader =
+        headerName !== undefined &&
+        [record.key, record.name, record.header].some((value) => typeof value === 'string' && isSecretHeaderName(value)) &&
+        'value' in record;
       const keys = Object.keys(record).slice(0, MAX_KEYS);
       for (const key of keys) {
         output[key] =

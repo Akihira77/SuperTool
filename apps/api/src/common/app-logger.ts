@@ -19,30 +19,30 @@ export class AppLogger implements LoggerService {
 
   log(message: unknown, ...optionalParams: unknown[]): void {
     this.record('log', message, optionalParams);
-    this.inner.log(redactSecrets(text(message, optionalParams)), contextOf(optionalParams));
+    this.inner.log(redactSecrets(text(message, optionalParams)), redactSecrets(contextOf(optionalParams)));
   }
 
   warn(message: unknown, ...optionalParams: unknown[]): void {
     this.record('warn', message, optionalParams);
-    this.inner.warn(redactSecrets(text(message, optionalParams)), contextOf(optionalParams));
+    this.inner.warn(redactSecrets(text(message, optionalParams)), redactSecrets(contextOf(optionalParams)));
   }
 
   error(message: unknown, ...optionalParams: unknown[]): void {
     this.record('error', message, optionalParams);
-    this.inner.error(redactSecrets(text(message, optionalParams)), contextOf(optionalParams));
+    this.inner.error(redactSecrets(text(message, optionalParams)), redactSecrets(contextOf(optionalParams)));
   }
 
   debug(message: unknown, ...optionalParams: unknown[]): void {
     this.record('debug', message, optionalParams);
-    this.inner.debug(redactSecrets(text(message, optionalParams)), contextOf(optionalParams));
+    this.inner.debug(redactSecrets(text(message, optionalParams)), redactSecrets(contextOf(optionalParams)));
   }
 
   verbose(message: unknown, ...optionalParams: unknown[]): void {
     this.record('verbose', message, optionalParams);
-    this.inner.verbose(redactSecrets(text(message, optionalParams)), contextOf(optionalParams));
+    this.inner.verbose(redactSecrets(text(message, optionalParams)), redactSecrets(contextOf(optionalParams)));
   }
 
   private record(level: LogLevel, message: unknown, params: unknown[]): void {
-    pushLog(level, text(message, params), contextOf(params));
+    pushLog(level, text(message, params), redactSecrets(contextOf(params)));
   }
 }

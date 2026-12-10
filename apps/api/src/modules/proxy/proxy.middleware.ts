@@ -14,9 +14,9 @@ function originMatchesHost(originHeader: string, hostHeader: string): boolean {
     const origin = new URL(originHeader);
     const host = new URL('http://' + hostHeader);
     if (origin.hostname.toLowerCase() !== host.hostname.toLowerCase()) return false;
-    if (origin.port === '' || host.port === '') return true;
-    const defaultPort = origin.protocol === 'https:' ? '443' : '80';
-    return origin.port === host.port || origin.port === defaultPort;
+    const originPort = origin.port || (origin.protocol === 'https:' ? '443' : '80');
+    const hostPort = host.port || '80';
+    return originPort === hostPort;
   } catch {
     return false;
   }
