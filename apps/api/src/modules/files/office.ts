@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { copyFile, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { chmod, copyFile, readdir, readFile, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { buildZip, entryText, readZip, replaceEntry, type ZipItem } from './zip';
 
@@ -8,10 +9,10 @@ import { buildZip, entryText, readZip, replaceEntry, type ZipItem } from './zip'
  * docx: paragraf teks bisa diedit (1:1). xlsx: nilai sel bisa diedit.
  * pptx/odt/ods/odp: pratinjau saja.
  */
-export type Block =
+type Block =
   | { type: 'text'; lines: string[] }
   | { type: 'table'; name?: string; rows: string[][]; refs?: string[][] };
-export type OfficePreview = { kind: string; blocks: Block[]; editable: 'text' | 'sheet' | 'none'; truncated: boolean };
+type OfficePreview = { kind: string; blocks: Block[]; editable: 'text' | 'sheet' | 'none'; truncated: boolean };
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
@@ -37,7 +38,6 @@ function stripTags(xml: string): string {
   return decode(xml.replace(/<[^>]+>/g, ''));
 }
 
-// ---------- docx ----------
 
 type RunRef = { start: number; end: number; raw: string };
 type Para = { runs: RunRef[]; text: string };
@@ -90,7 +90,6 @@ function applyDocxTexts(xml: string, texts: string[]): string {
   return out;
 }
 
-// ---------- xlsx ----------
 
 type CellRef = { ref: string; start: number; end: number; attrs: string; body: string };
 
@@ -205,7 +204,6 @@ function applyCellEdits(xml: string, edits: Array<{ ref: string; value: string }
   return out;
 }
 
-// ---------- pratinjau ----------
 
 const TEXT_EXT = new Set(['docx']);
 const SHEET_EXT = new Set(['xlsx']);
@@ -215,10 +213,19 @@ export function isOffice(path: string): boolean {
   return PREVIEW_EXT.has(extname(path).slice(1).toLowerCase());
 }
 
+const MAX_OFFICE_BYTES = 40 * 1024 * 1024;
+
+async function readOffice(path: string): Promise<Buffer> {
+  const info = await stat(path);
+  if (info.size > MAX_OFFICE_BYTES) throw new BadRequestException('Berkas terlalu besar (>40 MB)');
+  const buffer = await readFile(path);
+  if (buffer.length > MAX_OFFICE_BYTES) throw new BadRequestException('Berkas terlalu besar (>40 MB)');
+  return buffer;
+}
+
 export async function previewOffice(path: string): Promise<OfficePreview> {
   const kind = extname(path).slice(1).toLowerCase();
-  const buffer = await readFile(path);
-  if (buffer.length > 40 * 1024 * 1024) throw new BadRequestException('Berkas terlalu besar (>40 MB)');
+  const buffer = await readOffice(path);
   const items = readZip(buffer);
 
   if (kind === 'docx' || kind === 'odt') {
@@ -290,7 +297,7 @@ export async function saveOfficeEdits(
   if (!TEXT_EXT.has(kind) && !SHEET_EXT.has(kind)) {
     throw new BadRequestException('Format ini hanya bisa dibaca, belum bisa diedit');
   }
-  const buffer = await readFile(path);
+  const buffer = await readOffice(path);
   let items: ZipItem[] = readZip(buffer);
 
   if (kind === 'docx') {
@@ -320,12 +327,25 @@ export async function saveOfficeEdits(
     }
   }
 
-  // Cadangan sebelum menimpa: <nama>_backup_<timestamp>.<ext>
-  const backup = await backupPath(path);
-  await copyFile(path, backup);
-  await pruneBackups(path, 5);
+  // Tulis ke berkas asli hasil realpath supaya symlink tetap menunjuk target
+  // yang sama dan mode berkas dipertahankan setelah rename.
+  const resolved = await realpath(path).catch(() => path);
+  const info = await stat(resolved).catch(() => null);
 
-  await writeFile(path, buildZip(items));
+  // Cadangan sebelum menimpa: <nama>_backup_<timestamp>.<ext>
+  const backup = await backupPath(resolved);
+  await copyFile(resolved, backup);
+  await pruneBackups(resolved, 5);
+
+  const temp = resolved + '.tmp-' + process.pid + '-' + randomUUID();
+  try {
+    await writeFile(temp, buildZip(items));
+    if (info) await chmod(temp, info.mode & 0o777).catch(() => undefined);
+    await rename(temp, resolved);
+  } catch (err) {
+    await unlink(temp).catch(() => undefined);
+    throw err;
+  }
   return { ok: true, backup };
 }
 

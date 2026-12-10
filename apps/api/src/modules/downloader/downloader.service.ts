@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { chmod, mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
@@ -8,8 +9,8 @@ import ffmpegPath from 'ffmpeg-static';
 import youtubeDl, { type Flags } from 'youtube-dl-exec';
 import { cfg } from '../../config';
 
-export const DOWNLOAD_QUALITIES = ['best', '1080', '720', '480', '360'] as const;
-export type DownloadQuality = (typeof DOWNLOAD_QUALITIES)[number];
+const DOWNLOAD_QUALITIES = ['best', '1080', '720', '480', '360'] as const;
+type DownloadQuality = (typeof DOWNLOAD_QUALITIES)[number];
 
 export type DownloadRequest = {
   url?: unknown;
@@ -23,7 +24,7 @@ type NormalizedRequest = {
   audioOnly: boolean;
 };
 
-export type PreparedDownload = {
+type PreparedDownload = {
   filePath: string;
   filename: string;
   contentType: string;
@@ -31,7 +32,7 @@ export type PreparedDownload = {
   cleanup: () => Promise<void>;
 };
 
-export type DownloadInfo = {
+type DownloadInfo = {
   url: string;
   id: string;
   title: string;
@@ -45,7 +46,7 @@ export type DownloadInfo = {
   live: boolean;
 };
 
-export type CookieStatus = {
+type CookieStatus = {
   configured: boolean;
   size: number;
   mtime: number | null;
@@ -76,6 +77,15 @@ export function isAllowedHost(hostname: string): boolean {
   return ALLOWED_HOSTS.some((domain) => host === domain || host.endsWith('.' + domain));
 }
 
+function canonicalQuality(input: unknown): string {
+  const quality = String(input ?? '').trim();
+  return quality === '' ? 'best' : quality;
+}
+
+function canonicalAudio(input: unknown): string {
+  return input === true || input === '1' || input === 'true' ? '1' : '';
+}
+
 function normalizeRequest(input: DownloadRequest): NormalizedRequest {
   const raw = typeof input.url === 'string' ? input.url.trim() : '';
   if (!raw || raw.length > 2048) {
@@ -98,12 +108,12 @@ function normalizeRequest(input: DownloadRequest): NormalizedRequest {
     throw new BadRequestException('Hanya tautan YouTube, Facebook, dan Bilibili yang didukung.');
   }
 
-  const quality = (input.quality ?? 'best') as DownloadQuality;
+  const quality = canonicalQuality(input.quality) as DownloadQuality;
   if (!DOWNLOAD_QUALITIES.includes(quality)) {
     throw new BadRequestException('Pilihan resolusi tidak dikenal.');
   }
 
-  return { url: parsed.toString(), quality, audioOnly: input.audioOnly === true };
+  return { url: parsed.toString(), quality, audioOnly: canonicalAudio(input.audioOnly) === '1' };
 }
 
 function stripAnsi(value: string): string {
@@ -187,6 +197,28 @@ function contentDisposition(filename: string): string {
 export class DownloaderService implements OnModuleInit {
   private readonly logger = new Logger(DownloaderService.name);
   private readonly tempRoot = cfg.tempDir;
+  private readonly linkSecret = randomBytes(32);
+
+  downloadLink(input: DownloadRequest): string {
+    const url = String(input.url ?? '').trim();
+    const quality = canonicalQuality(input.quality);
+    const audio = canonicalAudio(input.audioOnly);
+    const exp = Date.now() + 10 * 60 * 1000;
+    const token = createHmac('sha256', this.linkSecret).update([url, quality, audio, String(exp)].join('\n')).digest('hex');
+    const params = new URLSearchParams({ url, quality, audio, exp: String(exp), t: token });
+    return '/api/downloader/proxy?' + params.toString();
+  }
+
+  verifyDownloadLink(input: DownloadRequest, expRaw: string, token: string): boolean {
+    const exp = Number(expRaw);
+    if (!Number.isFinite(exp) || exp < Date.now() || !token) return false;
+    const url = String(input.url ?? '').trim();
+    const quality = canonicalQuality(input.quality);
+    const audio = canonicalAudio(input.audioOnly);
+    const expected = createHmac('sha256', this.linkSecret).update([url, quality, audio, String(exp)].join('\n')).digest();
+    const candidate = Buffer.from(token, 'hex');
+    return candidate.length === expected.length && timingSafeEqual(candidate, expected);
+  }
 
   private get cookiesFile(): string {
     return join(cfg.dataDir, 'cookies.txt');
@@ -317,9 +349,16 @@ export class DownloaderService implements OnModuleInit {
     );
   }
 
-  async prepare(input: DownloadRequest, signal: AbortSignal): Promise<PreparedDownload> {
+  async prepare(input: DownloadRequest, clientSignal: AbortSignal): Promise<PreparedDownload> {
+    const signal = AbortSignal.any([clientSignal, AbortSignal.timeout(cfg.downloadTimeoutMs)]);
     const request = normalizeRequest(input);
-    const target = await this.resolveBilibiliUrl(request.url, signal);
+    let target: string;
+    try {
+      target = await this.resolveBilibiliUrl(request.url, signal);
+    } catch (err) {
+      if (signal.aborted) throw new BadRequestException('Unduhan dibatalkan atau kehabisan waktu.');
+      throw err;
+    }
     if (!ffmpegPath) {
       throw new ServiceUnavailableException('ffmpeg-static tidak tersedia. Jalankan pnpm install ulang.');
     }
@@ -345,7 +384,8 @@ export class DownloaderService implements OnModuleInit {
         socketTimeout: 30,
         retries: 3,
         concurrentFragments: 4,
-        verbose: true,
+        ...(cfg.downloadMaxFilesize ? { maxFilesize: cfg.downloadMaxFilesize } : {}),
+        ...(cfg.ytdlpVerbose ? { verbose: true } : {}),
         ...(cookies ? { cookies } : {}),
       };
 

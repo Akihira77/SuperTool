@@ -2,9 +2,9 @@ import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDes
 import { randomUUID } from 'node:crypto';
 import { all, one, run } from '../../common/db';
 
-export type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 
-export type JobView = {
+type JobView = {
   id: string;
   type: string;
   label: string;
@@ -18,12 +18,12 @@ export type JobView = {
   cancellable: boolean;
 };
 
-export type JobContext = {
+type JobContext = {
   signal: AbortSignal;
   progress: (value: number) => void;
 };
 
-export type JobHandler = {
+type JobHandler = {
   run: (payload: Record<string, unknown>, ctx: JobContext) => Promise<unknown>;
   /** true hanya bila handler benar-benar berhenti saat signal dibatalkan. */
   cancellable?: boolean;

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { CodeEditor } from '../components/CodeEditor';
-import { Button, Empty, Icon, IconButton, Input, PageHeader, Panel, Skeleton, Spinner, cn } from '../components/ui';
+import { Button, Dialog, Empty, Icon, IconButton, Input, PageHeader, Panel, Skeleton, Spinner, cn } from '../components/ui';
 import { useMenu } from '../lib/useMenu';
-import { api, ApiError, qs } from '../lib/api';
+import { api, apiErrorText, qs } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { useConfirm } from '../components/confirm';
 import { useToast } from '../components/toast';
-import { bytes, timeAgo } from '../lib/format';
+import { bytes, copyText, timeAgo } from '../lib/format';
 import { renderMarkdown } from '../lib/markdown';
 import { useSidebar } from '../lib/useSidebar';
 
@@ -60,14 +60,19 @@ export default function NginxTool() {
   const [recents, setRecents] = useState<Array<{ path: string; openedAt: number }>>([]);
   const [models, setModels] = useState<string[]>([]);
   const [model, setModel] = useState(() => localStorage.getItem('st:llm:model') ?? '');
-  const [apiKey, setApiKey] = useState(() => localStorage.getItem('st:llm:key') ?? '');
+  const [apiKey, setApiKey] = useState('');
+  const [newOpen, setNewOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newError, setNewError] = useState('');
+  const [creating, setCreating] = useState(false);
+  const newNameRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuTriggerRef = useRef<HTMLElement | null>(null);
   useMenu(Boolean(menu), (open) => { if (!open) setMenu(null); }, menuTriggerRef, menuRef);
 
   const loadModels = async (key = apiKey) => {
     try {
-      const result = await api.get<{ models: string[] }>('/llm/models' + qs({ key }));
+      const result = await api.post<{ models: string[] }>('/llm/models', { apiKey: key });
       setModels(result.models);
       setModel((current) => {
         if (current || !result.models.length) return current;
@@ -98,7 +103,7 @@ export default function NginxTool() {
       setFiles(result.files);
       if (!activePath && result.files.length) await open(result.files[0].path);
     } catch (err) {
-      setNotice({ ok: false, message: err instanceof ApiError ? err.message : t('err.nginxFolder') });
+      setNotice({ ok: false, message: apiErrorText(err, t('err.nginxFolder')) });
     } finally {
       setLoading(false);
     }
@@ -113,14 +118,15 @@ export default function NginxTool() {
       setNotice(null);
       void loadRecents();
     } catch (err) {
-      setNotice({ ok: false, message: err instanceof ApiError ? err.message : t('err.openFile') });
+      setNotice({ ok: false, message: apiErrorText(err, t('err.openFile')) });
     }
   };
 
   useEffect(() => {
+    localStorage.removeItem('st:llm:key');
     void loadList();
     void loadRecents();
-    void loadModels(localStorage.getItem('st:llm:key') ?? '');
+    void loadModels('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -133,7 +139,7 @@ export default function NginxTool() {
       toast(t('nginx.saved'), 'ok');
       await loadList();
     } catch (err) {
-      setNotice({ ok: false, message: err instanceof ApiError ? err.message : t('err.save') });
+      setNotice({ ok: false, message: apiErrorText(err, t('err.save')) });
     } finally {
       setBusy(false);
     }
@@ -145,22 +151,32 @@ export default function NginxTool() {
       const result = await api.post<{ ok: boolean; output: string }>('/nginx/test');
       setNotice({ ok: result.ok, message: result.output });
     } catch (err) {
-      setNotice({ ok: false, message: err instanceof ApiError ? err.message : 'nginx -t gagal' });
+      setNotice({ ok: false, message: apiErrorText(err, 'nginx -t gagal') });
     } finally {
       setBusy(false);
     }
   };
 
-  const create = async () => {
-    const name = window.prompt('Nama file baru (mis. app.conf)');
-    if (!name) return;
+  const create = () => {
+    setNewName('');
+    setNewError('');
+    setNewOpen(true);
+  };
+
+  const submitCreate = async () => {
+    const name = newName.trim();
+    if (!name || creating) return;
+    setCreating(true);
     try {
       const result = await api.post<{ path: string }>('/nginx/file', { name });
+      setNewOpen(false);
       await loadList();
       await open(result.path);
       toast(t('common.created') + ': ' + name, 'ok');
     } catch (err) {
-      setNotice({ ok: false, message: err instanceof ApiError ? err.message : t('err.createFile') });
+      setNewError(apiErrorText(err, t('err.createFile')));
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -176,7 +192,7 @@ export default function NginxTool() {
       await loadList();
       toast(t('common.deleted'), 'ok');
     } catch (err) {
-      setNotice({ ok: false, message: err instanceof ApiError ? err.message : t('err.delete') });
+      setNotice({ ok: false, message: apiErrorText(err, t('err.delete')) });
     }
   };
 
@@ -191,7 +207,7 @@ export default function NginxTool() {
       await loadList();
       toast(t('common.saved'), 'ok');
     } catch (err) {
-      setNotice({ ok: false, message: err instanceof ApiError ? err.message : t('err.restore') });
+      setNotice({ ok: false, message: apiErrorText(err, t('err.restore')) });
     }
   };
 
@@ -212,7 +228,7 @@ export default function NginxTool() {
       });
       setExplain({ loading: false, text: result.text, error: '', model: result.model });
     } catch (err) {
-      setExplain({ loading: false, text: '', error: err instanceof ApiError ? err.message : 'LLM gagal dihubungi', model });
+      setExplain({ loading: false, text: '', error: apiErrorText(err, 'LLM gagal dihubungi'), model });
     }
   };
 
@@ -256,10 +272,7 @@ export default function NginxTool() {
           <Input
             type="password"
             value={apiKey}
-            onChange={(e) => {
-              setApiKey(e.target.value);
-              localStorage.setItem('st:llm:key', e.target.value);
-            }}
+            onChange={(e) => setApiKey(e.target.value)}
             onBlur={() => void loadModels()}
             placeholder="API key (opsional)"
             className="w-36 py-1 text-[13px]"
@@ -426,7 +439,9 @@ export default function NginxTool() {
             role="menuitem"
             className="menu-item"
             onClick={() => {
-              void navigator.clipboard.writeText(menu.text);
+              void copyText(menu.text).then((ok) => {
+                if (!ok) toast(t('common.copyFailed'), 'error');
+              });
               setMenu(null);
             }}
           >
@@ -435,6 +450,54 @@ export default function NginxTool() {
           </button>
         </div>
       ) : null}
+      <Dialog
+        open={newOpen}
+        onClose={() => setNewOpen(false)}
+        size="sm"
+        labelledBy="nginx-new-title"
+        initialFocusRef={newNameRef}
+        className="gap-3 p-4"
+      >
+        <h2 id="nginx-new-title" className="text-[15px] font-semibold">
+          {t('nginx.new')}
+        </h2>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitCreate();
+          }}
+        >
+          <label className="flex flex-col gap-1.5">
+            <span className="label">{t('files.name')}</span>
+            <Input
+              ref={newNameRef}
+              value={newName}
+              onChange={(event) => {
+                setNewName(event.target.value);
+                setNewError('');
+              }}
+              placeholder="app.conf"
+              invalid={Boolean(newError)}
+              aria-describedby={newError ? 'nginx-new-error' : undefined}
+              autoComplete="off"
+            />
+          </label>
+          {newError ? (
+            <p id="nginx-new-error" role="alert" className="text-[12.5px] text-bad">
+              {newError}
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="subtle" onClick={() => setNewOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button type="submit" variant="primary" loading={creating} disabled={!newName.trim()}>
+              {t('common.save')}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }

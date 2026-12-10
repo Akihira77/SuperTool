@@ -1,6 +1,6 @@
-export type SegmentKind = 'same' | 'removed' | 'added';
+type SegmentKind = 'same' | 'removed' | 'added';
 export type Segment = { kind: SegmentKind; text: string };
-export type RowKind = 'same' | 'changed' | 'removed' | 'added';
+type RowKind = 'same' | 'changed' | 'removed' | 'added';
 export type Row = {
   kind: RowKind;
   left?: string;

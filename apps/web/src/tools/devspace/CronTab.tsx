@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, IconButton, Input, Spinner } from '../../components/ui';
-import { api, ApiError, qs } from '../../lib/api';
+import { api, apiErrorText, qs } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { useConfirm } from '../../components/confirm';
 import { useToast } from '../../components/toast';
@@ -30,7 +30,7 @@ export default function CronTab() {
       const result = await api.get<{ entries: Entry[] }>('/dev/cron');
       setEntries(result.entries);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.cronRead'));
+      setError(apiErrorText(err, t('err.cronRead')));
     } finally {
       setBusy(false);
     }
@@ -48,7 +48,7 @@ export default function CronTab() {
       setEntries(result.entries);
       toast(t('common.created'), 'ok');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.cronAdd'));
+      setError(apiErrorText(err, t('err.cronAdd')));
     } finally {
       setBusy(false);
     }
@@ -64,7 +64,7 @@ export default function CronTab() {
       setEntries(result.entries);
       toast(t('common.deleted'), 'ok');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.cronDelete'));
+      setError(apiErrorText(err, t('err.cronDelete')));
     } finally {
       setBusy(false);
     }

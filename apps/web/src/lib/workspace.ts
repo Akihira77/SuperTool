@@ -1,6 +1,6 @@
-export type WorkspaceService = { name: string; url: string };
-export type WorkspaceShortcut = { label: string; path: string };
-export type WorkspaceConfig = {
+type WorkspaceService = { name: string; url: string };
+type WorkspaceShortcut = { label: string; path: string };
+type WorkspaceConfig = {
   gitRepo?: string;
   favoriteUrls?: string[];
   services?: WorkspaceService[];

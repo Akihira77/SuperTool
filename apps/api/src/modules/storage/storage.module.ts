@@ -44,7 +44,7 @@ function clean(input: { name?: string; url?: string }) {
 
 /** Daftar URL di URL Viewer — data pengguna, jadi masuk database. */
 @Controller('urls')
-export class UrlsController {
+class UrlsController {
   @Get()
   list() {
     return { urls: all<UrlRow>('SELECT id, name, url, proxy, created_at AS createdAt FROM urls ORDER BY created_at').map(toView) };
@@ -78,7 +78,7 @@ export class UrlsController {
 
 /** Path yang pernah dibuka per tool. Isi file tetap di disk. */
 @Controller('recent')
-export class RecentController {
+class RecentController {
   @Get()
   list(@Query('kind') kind?: string) {
     const key = String(kind ?? 'nginx').slice(0, 20);

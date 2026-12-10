@@ -25,7 +25,7 @@ import {
   Skeleton,
   Textarea,
 } from '../components/ui';
-import { ApiError, api } from '../lib/api';
+import { ApiError, api, apiErrorText } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { useConfirm } from '../components/confirm';
 import { useToast } from '../components/toast';
@@ -313,7 +313,7 @@ export default function CalendarTool() {
         setConfigMissing(false);
         setPhase('ready');
       } catch (err) {
-        const raw = err instanceof ApiError ? err.message : '';
+        const raw = apiErrorText(err, '');
         setMessage(errorText(raw));
         const disconnected =
           err instanceof ApiError && err.status === 400 && /belum terhubung|belum dikonfigurasi/i.test(raw);
@@ -448,7 +448,7 @@ export default function CalendarTool() {
       toast(t('calendar.created'), 'ok');
       await fetchEvents(false);
     } catch (err) {
-      setFormError(errorText(err instanceof ApiError ? err.message : t('calendar.createFailed')));
+      setFormError(errorText(apiErrorText(err, t('calendar.createFailed'))));
     } finally {
       setSaving(false);
     }
@@ -458,15 +458,24 @@ export default function CalendarTool() {
     setOpening(true);
     try {
       const data = await api.get<{ url: string }>('/calendar/auth' + (switchAccount ? '?switch=1' : ''));
-      const popup = window.open(data.url, '_blank');
+      let authUrl: URL;
+      try {
+        authUrl = new URL(data.url);
+      } catch {
+        throw new Error(t('calendar.failed'));
+      }
+      if (authUrl.protocol !== 'https:' || authUrl.hostname !== 'accounts.google.com') {
+        throw new Error(t('calendar.failed'));
+      }
+      const popup = window.open(authUrl.toString(), '_blank', 'noopener');
       if (!popup) {
-        window.location.href = data.url;
+        window.location.href = authUrl.toString();
         return;
       }
       setHint(true);
       if (phase === 'ready') toast(t('calendar.hint'), 'ok');
     } catch (err) {
-      const text = errorText(err instanceof ApiError ? err.message : t('calendar.failed'));
+      const text = errorText(apiErrorText(err, t('calendar.failed')));
       setMessage(text);
       toast(text, 'error');
     } finally {
@@ -496,7 +505,7 @@ export default function CalendarTool() {
       setPhase('disconnected');
       toast(t('calendar.signedOut'), 'ok');
     } catch (err) {
-      toast(errorText(err instanceof ApiError ? err.message : t('calendar.signOutFailed')), 'error');
+      toast(errorText(apiErrorText(err, t('calendar.signOutFailed'))), 'error');
     } finally {
       setDisconnecting(false);
     }
@@ -617,7 +626,7 @@ export default function CalendarTool() {
           <span className="hidden lg:inline">{t('calendar.remind')}</span>
           <Select
             size="sm"
-            className="w-28"
+            className="w-40"
             popupWidth={184}
             value={String(remindBefore)}
             onChange={(next) => {

@@ -278,6 +278,7 @@ export const ID = {
   'palette.act.audit': 'Audit Log',
 
   'common.copied': 'Tersalin',
+  'common.copyFailed': 'Gagal menyalin',
   'common.saved': 'Tersimpan',
   'common.created': 'Dibuat',
   'common.deleted': 'Dihapus',

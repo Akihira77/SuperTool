@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Badge, Button, Empty, Icon, IconButton, Input, PageHeader, Select, Spinner, cn } from '../components/ui';
-import { api } from '../lib/api';
-import { timeAgo } from '../lib/format';
+import { api, apiErrorText } from '../lib/api';
+import { downloadBlob, timeAgo } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { useConfirm } from '../components/confirm';
 import { useToast } from '../components/toast';
@@ -92,6 +92,7 @@ export default function NotesTool() {
   const [jumpTick, setJumpTick] = useState(0);
   const [loading, setLoading] = useState(true);
   const timer = useRef<number | undefined>(undefined);
+  const bodyLimitWarned = useRef(false);
   const openSeq = useRef(0);
   const searchStarted = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -244,17 +245,31 @@ export default function NotesTool() {
     syncHighlight();
   }, [jumpTick, activeMatch, bodyMatchCount, syncHighlight]);
 
-  const save = useCallback((note: Note) => {
-    setStatus('saving');
-    api
-      .put('/notes/' + note.id, { title: note.title, body: note.body })
-      .then(() => setStatus('saved'))
-      .catch(() => setStatus('error'));
-  }, []);
+  const save = useCallback(
+    (note: Note) => {
+      setStatus('saving');
+      api
+        .put('/notes/' + note.id, { title: note.title, body: note.body })
+        .then(() => setStatus('saved'))
+        .catch((err) => {
+          setStatus('error');
+          toast(apiErrorText(err, t('err.save')), 'error');
+        });
+    },
+    [t, toast],
+  );
 
   const patch = (partial: Partial<Pick<Note, 'title' | 'body'>>) => {
     if (!active) return;
     const next = { ...active, ...partial };
+    if (next.body.length > 1_000_000) {
+      if (!bodyLimitWarned.current) {
+        bodyLimitWarned.current = true;
+        toast('Isi catatan terlalu besar (maks 1 MB)', 'error');
+      }
+    } else {
+      bodyLimitWarned.current = false;
+    }
     setActive(next);
     setNotes((prev) => prev.map((item) => (item.id === next.id ? { ...item, title: next.title, updatedAt: Date.now() } : item)));
     window.clearTimeout(timer.current);
@@ -286,14 +301,7 @@ export default function NotesTool() {
       .replace(/[\u0000-\u001f\\/:*?"<>|]/g, '_')
       .replace(/[. ]+$/, '')
       .slice(0, 80) || 'catatan';
-    const href = URL.createObjectURL(new Blob([active.body], { type: 'text/markdown;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = href;
-    link.download = base + '.md';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+    downloadBlob(new Blob([active.body], { type: 'text/markdown;charset=utf-8' }), base + '.md');
   };
 
   const remove = async (id: string) => {

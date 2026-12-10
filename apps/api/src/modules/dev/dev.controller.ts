@@ -42,6 +42,11 @@ export class DevController {
     return this.store.save(body ?? {});
   }
 
+  @Get('http/saved/:id')
+  savedOne(@Param('id') id: string) {
+    return this.store.get(id);
+  }
+
   @Delete('http/saved/:id')
   removeSaved(@Param('id') id: string) {
     return this.store.remove(id);

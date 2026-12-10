@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { CodeEditor } from '../components/CodeEditor';
 import { Badge, Button, Empty, Icon, IconButton, PageHeader, SegmentedControl, Select, Tabs, cn } from '../components/ui';
-import { api, ApiError } from '../lib/api';
+import { api, apiErrorText } from '../lib/api';
 import { useConfirm } from '../components/confirm';
 import { useToast } from '../components/toast';
 import { useI18n } from '../lib/i18n';
+import { downloadBlob } from '../lib/format';
 import { usePaletteIntent } from '../lib/palette';
 import { formatDocument, loadFormatPreferences, saveFormatPreferences, type FormatPreferences } from '../lib/editorFormat';
 import {
@@ -118,12 +119,7 @@ export default function HtmlStudioTool() {
 
   const exportDoc = () => {
     try {
-      const blob = new Blob([composeDocument(html, css, js)], { type: 'text/html' });
-      const anchor = document.createElement('a');
-      anchor.href = URL.createObjectURL(blob);
-      anchor.download = source?.name ?? 'index.html';
-      anchor.click();
-      URL.revokeObjectURL(anchor.href);
+      downloadBlob(new Blob([composeDocument(html, css, js)], { type: 'text/html' }), source?.name ?? 'index.html');
     } catch {
       setError(t('htmlStudio.composeError'));
     }
@@ -139,7 +135,7 @@ export default function HtmlStudioTool() {
       toast(t('common.saved'), 'ok');
     } catch (err) {
       // Konten editor tidak disentuh saat gagal, jadi pengguna bisa mencoba lagi.
-      setError(err instanceof ApiError ? err.message : t('htmlStudio.saveFailed'));
+      setError(apiErrorText(err, t('htmlStudio.saveFailed')));
     } finally {
       setBusy(false);
     }

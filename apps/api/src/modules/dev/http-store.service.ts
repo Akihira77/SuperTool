@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../../common/db';
 
 type Header = { key?: string; value?: string };
-export type SavedRequest = {
+type SavedRequest = {
   id: string;
   name: string;
   collectionId: string | null;
@@ -11,6 +11,7 @@ export type SavedRequest = {
   url: string;
   headers: Array<{ key: string; value: string }>;
   body: string;
+  bodyLength: number;
   updatedAt: number;
 };
 
@@ -54,7 +55,7 @@ export class HttpStoreService {
     const term = '%' + String(query).trim().slice(0, 100) + '%';
     const rows = db
       .prepare(
-        'SELECT id, name, collection_id, method, url, headers, body, updated_at FROM http_requests ' +
+        'SELECT id, name, collection_id, method, url, headers, length(body) AS body_length, updated_at FROM http_requests ' +
           'WHERE name LIKE ? OR url LIKE ? ORDER BY updated_at DESC LIMIT 200',
       )
       .all(term, term) as Array<Record<string, unknown>>;
@@ -193,6 +194,7 @@ export class HttpStoreService {
       url: String(row.url),
       headers: parseHeaders(row.headers),
       body: String(row.body ?? ''),
+      bodyLength: Number(row.body_length ?? Array.from(String(row.body ?? '')).length),
       updatedAt: Number(row.updated_at ?? 0),
     };
   }

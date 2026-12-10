@@ -2,8 +2,8 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Button, Card, Empty, Icon, IconButton, PageHeader, Skeleton, Spinner, cn } from '../components/ui';
 import { useConfirm } from '../components/confirm';
 import { useToast } from '../components/toast';
-import { api, ApiError } from '../lib/api';
-import { bytes } from '../lib/format';
+import { api, apiErrorText } from '../lib/api';
+import { bytes, copyText } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 
 type UsageNode = {
@@ -52,31 +52,6 @@ function ordered(nodes: UsageNode[], sort: Sort): UsageNode[] {
   return [...nodes].sort((a, b) =>
     sort === 'size' ? b.size - a.size || a.name.localeCompare(b.name) : a.name.localeCompare(b.name),
   );
-}
-
-async function copyText(value: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(value);
-      return true;
-    }
-  } catch {
-    // Clipboard API bisa diblokir; coba fallback di bawah.
-  }
-  try {
-    const area = document.createElement('textarea');
-    area.value = value;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.append(area);
-    area.select();
-    const ok = document.execCommand('copy');
-    area.remove();
-    return ok;
-  } catch {
-    return false;
-  }
 }
 
 /** Treemap binary split tanpa dependency: area mengikuti ukuran folder. */
@@ -191,11 +166,13 @@ export default function StorageTool() {
     setLoading(true);
     setError('');
     try {
-      const result = await api.get<Usage>('/storage/usage' + (force ? '?refresh=1' : ''));
+      const result = force
+        ? await api.post<Usage>('/storage/usage/refresh', {})
+        : await api.get<Usage>('/storage/usage');
       setData(result);
       setExpanded(new Set(result.tree.filter((node) => node.children?.length).slice(0, 3).map((node) => node.path)));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('storage.scanError'));
+      setError(apiErrorText(err, t('storage.scanError')));
     } finally {
       setLoading(false);
     }
@@ -228,7 +205,7 @@ export default function StorageTool() {
       );
       toast(t('storage.deleted'), 'ok');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('storage.deleteError'));
+      setError(apiErrorText(err, t('storage.deleteError')));
     } finally {
       setDeleting(null);
     }
@@ -249,7 +226,7 @@ export default function StorageTool() {
       setDockerOutput(result.output || t('storage.noOutput'));
       toast(t('storage.dockerDone'), 'ok');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('storage.dockerError'));
+      setError(apiErrorText(err, t('storage.dockerError')));
     } finally {
       setDockerBusy(false);
     }

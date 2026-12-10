@@ -1,4 +1,4 @@
-export type FuzzyMatch = { score: number; hits: number[] };
+type FuzzyMatch = { score: number; hits: number[] };
 
 /**
  * Pencocokan ringan ala command palette: substring diutamakan, lalu

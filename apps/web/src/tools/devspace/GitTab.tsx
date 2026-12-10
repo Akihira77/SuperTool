@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, Checkbox, CopyButton, Empty, Icon, IconButton, Input, Panel, Select, Spinner, cn } from '../../components/ui';
-import { api, ApiError, qs } from '../../lib/api';
+import { api, apiErrorText, qs } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { useToast } from '../../components/toast';
 import { useConfirm } from '../../components/confirm';
@@ -231,7 +231,7 @@ export default function GitTab() {
           .map((entry) => ({ name: entry.name, path: entry.path })),
       );
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('git.readFolderError'));
+      setError(apiErrorText(err, t('git.readFolderError')));
     }
   }, [t]);
 
@@ -243,7 +243,7 @@ export default function GitTab() {
       setState(await api.get<GitState>('/dev/git' + qs({ path: target, ref: branch ?? undefined })));
     } catch (err) {
       setState(null);
-      setError(err instanceof ApiError ? err.message : t('git.readError'));
+      setError(apiErrorText(err, t('git.readError')));
     } finally {
       setBusy(false);
     }
@@ -257,7 +257,7 @@ export default function GitTab() {
       if (state) await load(state.path, ref);
       setCommitMessage('');
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : t('git.actionError'), 'error');
+      toast(apiErrorText(err, t('git.actionError')), 'error');
     } finally {
       setGitBusy(false);
     }
@@ -296,7 +296,7 @@ export default function GitTab() {
       setDiff(result.diff);
     } catch (err) {
       setDiff('');
-      toast(err instanceof ApiError ? err.message : t('git.diffError'), 'error');
+      toast(apiErrorText(err, t('git.diffError')), 'error');
     } finally {
       setDiffLoading(false);
     }
@@ -309,7 +309,7 @@ export default function GitTab() {
       await load(state.path, ref);
       toast((action === 'stage' ? t('git.stageDone') : t('git.unstageDone')) + ' ' + file, 'ok');
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : t('git.stageError'), 'error');
+      toast(apiErrorText(err, t('git.stageError')), 'error');
     }
   };
 

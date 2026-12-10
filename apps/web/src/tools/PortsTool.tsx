@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Empty, Icon, IconButton, Input, PageHeader, Skeleton, Tabs, cn } from '../components/ui';
-import { api, ApiError } from '../lib/api';
+import { api, apiErrorText } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { useConfirm } from '../components/confirm';
-import { bytes, duration } from '../lib/format';
+import { useToast } from '../components/toast';
+import { bytes, copyText, duration } from '../lib/format';
 
 type Port = {
   proto: string;
@@ -31,7 +32,6 @@ type Proc = {
 type System = { load: number[]; cpus: number; memTotal: number; memFree: number; uptime: number };
 type SortKey = 'pid' | 'user' | 'cpu' | 'mem' | 'rssKb' | 'elapsed';
 
-/** Bar tipis untuk metrik (0-100%). */
 function Meter({ value, label, text, tone }: { value: number; label: string; text: string; tone?: 'warn' | 'bad' }) {
   const pct = Math.max(0, Math.min(100, value));
   return (
@@ -50,7 +50,6 @@ function Meter({ value, label, text, tone }: { value: number; label: string; tex
   );
 }
 
-/** Sel metrik: angka + bar latar sesuai nilai. */
 function MetricCell({ value, danger = 30 }: { value: number; danger?: number }) {
   const pct = Math.max(0, Math.min(100, value));
   return (
@@ -118,6 +117,7 @@ export default function PortsTool() {
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'cpu', dir: -1 });
   const { t } = useI18n();
   const confirm = useConfirm();
+  const toast = useToast();
 
   const load = useCallback(async () => {
     try {
@@ -133,7 +133,7 @@ export default function PortsTool() {
       }
       setError('');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('ports.error'));
+      setError(apiErrorText(err, t('ports.error')));
     } finally {
       setLoading(false);
     }
@@ -146,8 +146,17 @@ export default function PortsTool() {
 
   useEffect(() => {
     if (!auto) return;
-    const id = setInterval(() => void load(), 5000);
-    return () => clearInterval(id);
+    const id = setInterval(() => {
+      if (!document.hidden) void load();
+    }, 5000);
+    const onVisible = () => {
+      if (!document.hidden) void load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [auto, load]);
 
   const kill = async (pid: number, label: string) => {
@@ -157,7 +166,7 @@ export default function PortsTool() {
       await api.post('/ports/kill', { pid });
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.kill'));
+      setError(apiErrorText(err, t('err.kill')));
     }
   };
 
@@ -299,7 +308,11 @@ export default function PortsTool() {
                       <IconButton
                         icon="copy"
                         label="Salin URL"
-                        onClick={() => void navigator.clipboard.writeText('http://127.0.0.1:' + row.port)}
+                        onClick={() =>
+                          void copyText('http://127.0.0.1:' + row.port).then((ok) => {
+                            if (!ok) toast(t('common.copyFailed'), 'error');
+                          })
+                        }
                       />
                       <Button
                         variant="danger"

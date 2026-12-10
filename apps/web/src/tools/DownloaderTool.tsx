@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Badge, Button, Card, Field, Icon, Input, PageHeader, Panel, Select, Spinner, cn } from '../components/ui';
 import { useToast } from '../components/toast';
 import { useI18n } from '../lib/i18n';
+import { downloadBlob } from '../lib/format';
 
 type Quality = 'best' | '1080' | '720' | '480' | '360';
 type Stage = 'idle' | 'info' | 'processing' | 'saving';
@@ -69,18 +70,6 @@ function filenameFromResponse(response: Response, fallback: string): string {
   }
   const plain = /filename="([^"]+)"/i.exec(header);
   return plain?.[1] || fallback;
-}
-
-function saveBlob(blob: Blob, filename: string): void {
-  const href = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = href;
-  anchor.download = filename;
-  anchor.rel = 'noopener';
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(href), 2000);
 }
 
 async function responseError(response: Response): Promise<string> {
@@ -267,7 +256,7 @@ export default function DownloaderTool() {
         }
       } else {
         // Fallback browser tanpa File System Access API: satu blob di memori.
-        saveBlob(await response.blob(), filenameFromResponse(response, audioOnly ? 'audio.mp3' : 'video.mp4'));
+        downloadBlob(await response.blob(), filenameFromResponse(response, audioOnly ? 'audio.mp3' : 'video.mp4'));
       }
 
       toast(audioOnly ? t('downloader.doneAudio') : t('downloader.done'), 'ok');

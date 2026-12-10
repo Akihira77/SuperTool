@@ -1,15 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
 
-export type HookEndpoint = {
+type HookEndpoint = {
   id: string;
   name: string;
   token: string;
   createdAt: number;
 };
 
-export type HookItem = {
+type HookItem = {
   id: string;
   endpointId: string;
   method: string;
@@ -27,12 +27,22 @@ const MAX_ITEMS = 100;
 const MAX_ENDPOINTS = 10;
 const MAX_BODY = 200 * 1024;
 
-const newToken = () => randomBytes(8).toString('hex');
+const newToken = () => randomBytes(16).toString('hex');
+
+const SECRET_HEADERS = new Set([
+  'authorization',
+  'cookie',
+  'set-cookie',
+  'x-api-key',
+  'api-key',
+  'proxy-authorization',
+  'x-auth-token',
+]);
 
 /**
  * Penangkap webhook: beberapa endpoint sekaligus (masing-masing token sendiri),
  * request disimpan di memori lalu didorong ke UI lewat SSE.
- * ponytail: tanpa database — riwayat memang sementara, cukup untuk mengetes integrasi.
+ * tanpa database — riwayat memang sementara, cukup untuk mengetes integrasi.
  */
 @Injectable()
 export class WebhookService {
@@ -84,7 +94,13 @@ export class WebhookService {
   }
 
   find(token: string) {
-    return this.endpoints.find((endpoint) => endpoint.token === token) ?? null;
+    const candidate = Buffer.from(String(token ?? ''));
+    return (
+      this.endpoints.find((endpoint) => {
+        const known = Buffer.from(endpoint.token);
+        return known.length === candidate.length && timingSafeEqual(known, candidate);
+      }) ?? null
+    );
   }
 
   clear(endpointId?: string) {
@@ -98,7 +114,9 @@ export class WebhookService {
     const body = raw.subarray(0, MAX_BODY).toString('utf8');
     const headers = Object.entries(req.headers).map(([key, value]) => ({
       key,
-      value: Array.isArray(value) ? value.join(', ') : String(value ?? ''),
+      value: SECRET_HEADERS.has(key.toLowerCase())
+        ? '[redacted]'
+        : (Array.isArray(value) ? value.join(', ') : String(value ?? '')).slice(0, 1000),
     }));
     const item: HookItem = {
       id: randomBytes(4).toString('hex'),

@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useMenu } from '../lib/useMenu';
 import { Dialog, Icon, Spinner, cn } from './ui';
-import { api, ApiError } from '../lib/api';
+import { api, apiErrorText } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { cleanPath, projectName, useProject } from '../lib/project';
 
@@ -37,7 +37,7 @@ export function ProjectPicker({ right, onMenu, menuOpen = false }: { right?: Rea
       if (request === requestRef.current) setPicker(result);
     } catch (err) {
       if (request === requestRef.current) {
-        setError(err instanceof ApiError ? err.message : t('err.readFolder'));
+        setError(apiErrorText(err, t('err.readFolder')));
       }
     } finally {
       if (request === requestRef.current) setBusy(false);
@@ -138,7 +138,7 @@ export function ProjectPicker({ right, onMenu, menuOpen = false }: { right?: Rea
                     <span className="block truncate text-ink/85">{projectName(path)}</span>
                     <span className="mono block truncate text-[12.5px] text-muted/70">{path}</span>
                   </button>
-                  <button type="button" role="menuitem" className="cursor-pointer px-1 text-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-bad" onClick={() => forget(path)} title={t('project.forget')} aria-label={t('project.forget')}>
+                  <button type="button" role="menuitem" className="cursor-pointer px-1 text-muted [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 hover:text-bad" onClick={() => forget(path)} title={t('project.forget')} aria-label={t('project.forget')}>
                     <Icon name="x" size={11} />
                   </button>
                 </div>

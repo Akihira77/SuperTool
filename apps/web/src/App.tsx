@@ -100,7 +100,6 @@ function Shell() {
   const activeSession = store.sessions.find((session) => session.id === store.activeId) ?? null;
   const activeToolId = activeSession?.tool ?? null;
 
-  // Ctrl/Cmd + K membuka command palette.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -317,7 +316,6 @@ function Shell() {
     if (routeRef.current !== toolId) navigate(toolId);
   };
 
-  /** Navigasi dari sidebar/palette: fokus sesi yang sudah ada atau buat baru. */
   const openTool = (toolId: string) => {
     const existing = store.sessions.find((session) => session.tool === toolId);
     if (existing) activateSession(existing.id);

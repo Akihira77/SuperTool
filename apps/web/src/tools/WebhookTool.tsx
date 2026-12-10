@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, CopyButton, Empty, Icon, IconButton, Input, PageHeader, cn } from '../components/ui';
-import { api, ApiError, qs } from '../lib/api';
+import { api, apiErrorText, qs } from '../lib/api';
 import { bytes, timeAgo } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { useToast } from '../components/toast';
@@ -58,7 +58,7 @@ export default function WebhookTool() {
         setInfo(data);
         setActiveId((prev) => prev || data.endpoints[0]?.id || '');
       })
-      .catch((err) => setError(err instanceof ApiError ? err.message : t('webhook.errorLoad')));
+      .catch((err) => setError(apiErrorText(err, t('webhook.errorLoad'))));
   }, [t]);
 
   useEffect(() => {
@@ -107,7 +107,7 @@ export default function WebhookTool() {
       );
       toast(t('webhook.endpointSaved'), 'ok');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.save'));
+      setError(apiErrorText(err, t('err.save')));
     } finally {
       setSavingToken(false);
     }
@@ -121,7 +121,7 @@ export default function WebhookTool() {
       setSelected(null);
       toast(t('webhook.cleared'), 'ok');
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : t('err.delete'), 'error');
+      toast(apiErrorText(err, t('err.delete')), 'error');
     }
   }, [activeId, t, toast]);
 
@@ -134,7 +134,7 @@ export default function WebhookTool() {
       setAdding(false);
       toast(t('webhook.endpointAdded'), 'ok');
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : t('err.save'), 'error');
+      toast(apiErrorText(err, t('err.save')), 'error');
     }
   };
 
@@ -148,7 +148,7 @@ export default function WebhookTool() {
       setSelected(null);
       toast(t('common.deleted'), 'ok');
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : t('err.delete'), 'error');
+      toast(apiErrorText(err, t('err.delete')), 'error');
     }
   };
 

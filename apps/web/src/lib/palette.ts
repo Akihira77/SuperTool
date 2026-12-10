@@ -12,7 +12,7 @@ import { useEffect, useRef } from 'react';
  * lagi dilakukan di sini: App menunggu sesi tujuan aktif dan terlihat, lalu
  * memakai target yang dibatasi ke root sesi itu (lihat App.tsx).
  */
-export type PaletteIntent = { tool: string; action: string; payload?: unknown };
+type PaletteIntent = { tool: string; action: string; payload?: unknown };
 
 let pending: PaletteIntent | null = null;
 const handlers = new Set<(intent: PaletteIntent) => void>();
@@ -20,11 +20,6 @@ const handlers = new Set<(intent: PaletteIntent) => void>();
 export function dispatchIntent(intent: PaletteIntent) {
   pending = intent;
   for (const handler of handlers) handler(intent);
-}
-
-/** Buang intent yang belum diambil, misalnya saat pengguna membatalkan aksi. */
-export function clearPendingIntent() {
-  pending = null;
 }
 
 /** Dipakai tool: daftarkan satu handler; intent yang tertunda langsung dijalankan. */

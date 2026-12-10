@@ -1,16 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon, cn } from './ui';
-import { bindNotifier } from '../lib/notify';
 
 type Tone = 'ok' | 'error' | 'info';
 type Toast = { id: number; message: string; tone: Tone };
 
 const ToastContext = createContext<(message: string, tone?: Tone) => void>(() => undefined);
 
-/**
- * Toast global: auto hilang (error 6 detik), klik untuk tutup, dedupe pesan kembar.
- * Juga jadi tujuan `notify()` untuk error API non-React.
- */
+/** Toast global: auto hilang (error 6 detik), klik untuk tutup, dedupe pesan kembar. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Toast[]>([]);
 
@@ -25,11 +21,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setItems((prev) => [...prev.slice(-3), { id, message, tone }]);
     setTimeout(() => setItems((prev) => prev.filter((item) => item.id !== id)), tone === 'error' ? 6000 : 3500);
   }, []);
-
-  useEffect(() => {
-    bindNotifier(push);
-    return () => bindNotifier(null);
-  }, [push]);
 
   const value = useMemo(() => push, [push]);
 

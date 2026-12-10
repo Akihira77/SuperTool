@@ -6,8 +6,8 @@ import {
   type SessionStore,
 } from './sessions';
 
-export type ToolGroup = 'workspace' | 'build' | 'ops';
-export type Tool = {
+type ToolGroup = 'workspace' | 'build' | 'ops';
+type Tool = {
   id: string;
   label: string;
   desc: string;

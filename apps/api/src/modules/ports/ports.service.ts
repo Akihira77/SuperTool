@@ -13,7 +13,7 @@ type PortRow = {
   established: number;
 };
 
-export type ProcRow = {
+type ProcRow = {
   pid: number;
   ppid: number;
   user: string;
@@ -27,7 +27,7 @@ export type ProcRow = {
 
 function run(cmd: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(cmd, args, { maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => {
+    execFile(cmd, args, { maxBuffer: 8 * 1024 * 1024, timeout: 5000 }, (err, stdout) => {
       if (err) reject(err);
       else resolve(stdout);
     });

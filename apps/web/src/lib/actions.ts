@@ -6,7 +6,7 @@
  * klik tombol ber-atribut data-action="tool:aksi". Tool tetap tidak perlu tahu
  * soal palette.
  */
-export type ToolAction = {
+type ToolAction = {
   tool: string;
   action: string;
   icon: string;

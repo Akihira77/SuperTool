@@ -230,7 +230,7 @@ export default function CommandPalette({
         aria-modal="true"
         aria-label={t('palette.title')}
       >
-        <div className="flex items-center gap-2.5 border-b border-line bg-panel/80 px-4 py-3">
+        <div className="flex items-center gap-2.5 border-b border-line bg-panel/80 px-4 py-3 focus-within:border-accent/60 focus-within:ring-2 focus-within:ring-accent/25">
           {form ? (
             <IconButton icon="back" label={t('palette.back')} size="sm" onClick={back} />
           ) : (

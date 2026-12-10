@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, ApiError } from '../lib/api';
+import { api, apiErrorText } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { Button, Field, Icon, PasswordInput } from './ui';
 
@@ -17,7 +17,7 @@ export default function Login({ onSuccess }: { onSuccess: (mustChange: boolean) 
       const result = await api.post<{ mustChange: boolean }>('/auth/login', { password });
       onSuccess(result.mustChange);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('login.error'));
+      setError(apiErrorText(err, t('login.error')));
     } finally {
       setBusy(false);
     }

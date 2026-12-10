@@ -175,8 +175,14 @@ export class BackupService {
     await mkdir(out, { recursive: true });
     const child = spawn('unzip', ['-o', '-q', zipPath, '-d', out], { stdio: 'ignore' });
     let over = false;
+    let timedOut = false;
     let checking = false;
+    const startedAt = Date.now();
     const timer = setInterval(() => {
+      if (!timedOut && Date.now() - startedAt > 10 * 60 * 1000 && child.exitCode === null) {
+        timedOut = true;
+        child.kill('SIGKILL');
+      }
       if (over || checking) return;
       checking = true;
       void this.dirBytes(out)
@@ -202,6 +208,7 @@ export class BackupService {
     }
     // Proses bisa selesai sebelum interval sempat memeriksa; ukur sekali lagi.
     const bytes = await this.dirBytes(out);
+    if (timedOut) throw new BadRequestException('Timeout mengekstrak arsip (10 menit)');
     if (over || bytes > MAX_UNZIPPED) throw new BadRequestException('Isi arsip terlalu besar (maks 1 GB)');
     if (code !== 0) throw new Error('unzip gagal (kode ' + code + ')');
   }

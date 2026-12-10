@@ -1,8 +1,8 @@
 export const REMIND_KEY = 'st:calendar:remind';
 export const NOTIFIED_KEY = 'st:calendar:notified';
-export const REMIND_CHOICES: number[] = [60, 30, 15];
+const REMIND_CHOICES: number[] = [60, 30, 15];
 
-export type ReminderEvent = {
+type ReminderEvent = {
   id: string;
   calendarId?: string;
   start: { date?: string; dateTime?: string } | null;
@@ -25,7 +25,7 @@ export function readRemindBefore(): number {
   return 30;
 }
 
-export function parseReminderDate(value: ReminderEvent['start']): Date | null {
+function parseReminderDate(value: ReminderEvent['start']): Date | null {
   if (!value) return null;
   if (value.dateTime) {
     const date = new Date(value.dateTime);

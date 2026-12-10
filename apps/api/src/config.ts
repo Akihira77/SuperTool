@@ -20,6 +20,16 @@ function roots(raw: string | undefined): string[] {
 
 const xdgData = env.XDG_DATA_HOME || join(homedir(), '.local', 'share');
 
+function positiveMs(raw: string | undefined, fallback: number): number {
+  const value = raw === undefined ? NaN : Number(raw);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+function downloadSize(raw: string | undefined): string {
+  const trimmed = (raw ?? '').trim();
+  return /^\d+(?:\.\d+)?\s*(?:[KMGT]iB|[KMGT]B|B)?$/i.test(trimmed) ? trimmed : '16GiB';
+}
+
 export const cfg = {
   port: Number(env.ST_PORT ?? 3001),
   host: env.ST_HOST ?? '127.0.0.1',
@@ -55,6 +65,13 @@ export const cfg = {
       .map((id) => id.trim())
       .filter(Boolean),
   },
+  // Password awal akun baru. Kosong: default 'password' hanya untuk bind loopback;
+  // di luar loopback password acak dibuat dan dicetak sekali saat start.
+  initialPassword: env.ST_INITIAL_PASSWORD ?? '',
+  // Batas unduhan yt-dlp: timeout total dan ukuran maksimal satu berkas.
+  downloadTimeoutMs: positiveMs(env.ST_DOWNLOAD_TIMEOUT_MS, 2 * 60 * 60 * 1000),
+  downloadMaxFilesize: downloadSize(env.ST_DOWNLOAD_MAX_BYTES),
+  ytdlpVerbose: env.ST_YTDLP_VERBOSE === '1',
   // LLM kompatibel OpenAI (9router, ollama, dsb). Default: 9router lokal.
   llm: {
     baseUrl: env.ST_LLM_BASE_URL ?? 'http://127.0.0.1:20128/v1',

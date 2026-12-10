@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, ApiError } from '../lib/api';
+import { api, apiErrorText } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { Button, Field, Icon, PasswordInput } from './ui';
 
@@ -35,7 +35,7 @@ export default function ChangePassword({ onDone, forced }: { onDone: () => void;
       await api.post('/auth/change-password', { current, next });
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('password.error'));
+      setError(apiErrorText(err, t('password.error')));
     } finally {
       setBusy(false);
     }

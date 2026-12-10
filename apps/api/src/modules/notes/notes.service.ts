@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { randomUUID } from 'node:crypto';
 import { all, one, run } from '../../common/db';
 
-export type Note = {
+type Note = {
   id: string;
   title: string;
   body: string;
@@ -10,8 +10,10 @@ export type Note = {
   updatedAt: number;
 };
 
-export type NoteSearchScope = 'all' | 'title' | 'body';
-export type NoteListItem = Omit<Note, 'body'> & { snippet?: string; matches?: number };
+type NoteSearchScope = 'all' | 'title' | 'body';
+type NoteListItem = Omit<Note, 'body'> & { snippet?: string; matches?: number };
+
+const MAX_BODY = 1_000_000;
 
 function countMatches(text: string, query: string): number {
   const target = query.toLowerCase();
@@ -78,11 +80,19 @@ export class NotesService {
   }
 
   async create(input: { title?: string; body?: string }): Promise<Note> {
+    if (input.title !== undefined && typeof input.title !== 'string') {
+      throw new BadRequestException('Judul harus string');
+    }
+    if (input.body !== undefined && typeof input.body !== 'string') {
+      throw new BadRequestException('Isi harus string');
+    }
+    const body = input.body ?? '';
+    if (body.length > MAX_BODY) throw new BadRequestException('Isi catatan terlalu besar (maks 1 MB)');
     const now = Date.now();
     const note: Note = {
       id: randomUUID(),
       title: (input.title ?? 'Catatan baru').slice(0, 200),
-      body: input.body ?? '',
+      body,
       createdAt: now,
       updatedAt: now,
     };
@@ -100,6 +110,12 @@ export class NotesService {
   async update(id: string, patch: { title?: string; body?: string }): Promise<Note> {
     if (patch.title !== undefined && typeof patch.title !== 'string') {
       throw new BadRequestException('Judul harus string');
+    }
+    if (patch.body !== undefined && typeof patch.body !== 'string') {
+      throw new BadRequestException('Isi harus string');
+    }
+    if ((patch.body ?? '').length > MAX_BODY) {
+      throw new BadRequestException('Isi catatan terlalu besar (maks 1 MB)');
     }
     const current = await this.get(id);
     const next: Note = {

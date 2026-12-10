@@ -63,7 +63,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       try {
         localStorage.setItem(RECENT_KEY, JSON.stringify(next));
       } catch {
-        // abaikan
+        // penyimpanan lokal tak tersedia: daftar recent hanya hidup di sesi ini
       }
       return next;
     });
@@ -77,7 +77,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       try {
         localStorage.setItem(RECENT_KEY, JSON.stringify(next));
       } catch {
-        // abaikan
+        // penyimpanan lokal tak tersedia: daftar recent hanya hidup di sesi ini
       }
       return next;
     });

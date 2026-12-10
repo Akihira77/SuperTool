@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Empty, Icon, IconButton, Input, PageHeader, Spinner, cn } from '../components/ui';
-import { api, ApiError, qs } from '../lib/api';
+import { api, apiErrorText, qs } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { usePaletteIntent } from '../lib/palette';
 import { useConfirm } from '../components/confirm';
@@ -146,7 +146,7 @@ export default function UrlTool() {
       }
       setError('');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.loadUrls'));
+      setError(apiErrorText(err, t('err.loadUrls')));
     } finally {
       setReady(true);
     }
@@ -222,7 +222,7 @@ export default function UrlTool() {
       setDraft({ name: '', url: '' });
       setError('');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.saveUrl'));
+      setError(apiErrorText(err, t('err.saveUrl')));
     }
   };
 
@@ -250,7 +250,7 @@ export default function UrlTool() {
       toast(t('common.deleted'), 'ok');
       setViews((prev) => prev.filter((view) => view.id !== id));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.deleteUrl'));
+      setError(apiErrorText(err, t('err.deleteUrl')));
     }
   };
 
@@ -259,7 +259,7 @@ export default function UrlTool() {
       const result = await api.put<{ url: View }>('/urls/' + view.id, { proxy: !view.proxy });
       setViews((prev) => prev.map((item) => (item.id === view.id ? result.url : item)));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.proxyMode'));
+      setError(apiErrorText(err, t('err.proxyMode')));
     }
   };
 
@@ -414,7 +414,7 @@ export default function UrlTool() {
                   <IconButton
                     icon="edit"
                     size="sm"
-                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                    className="[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
                     onClick={() => startEdit(view)}
                     label={t('common.edit') + ' ' + view.name}
                     tooltip={t('common.edit')}
@@ -423,7 +423,7 @@ export default function UrlTool() {
                     icon="x"
                     size="sm"
                     tone="danger"
-                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                    className="[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
                     onClick={() => void remove(view.id)}
                     label={t('common.delete') + ' ' + view.name}
                     tooltip={t('common.delete')}
@@ -490,7 +490,7 @@ export default function UrlTool() {
                   'absolute inset-0 h-full w-full border-0',
                   view.id !== active?.id && 'pointer-events-none opacity-0',
                 )}
-                allow="clipboard-read; clipboard-write; fullscreen; microphone; camera"
+                allow="clipboard-write; fullscreen; microphone; camera"
                 sandbox={
                   view.proxy && !(mode === 'sub' && subdomainSrc(view.url))
                     ? 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals'

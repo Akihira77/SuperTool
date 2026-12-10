@@ -3,7 +3,7 @@
  * tool tujuan, aksi, dan payload. Shell membuka sesi tool lalu meneruskan
  * intent ke handler usePaletteIntent milik tool tersebut.
  */
-export type WorkflowIntent = { tool: string; action: string; payload?: unknown };
+type WorkflowIntent = { tool: string; action: string; payload?: unknown };
 
 const EVENT = 'st:workflow';
 

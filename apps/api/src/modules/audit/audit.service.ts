@@ -6,9 +6,9 @@ import { serializeAuditPayload } from './audit.payload';
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const PRUNE_EVERY_MS = 6 * 60 * 60 * 1000;
 
-export type AuditSource = 'web' | 'telegram_bot';
+type AuditSource = 'web' | 'telegram_bot';
 
-export type AuditEntry = {
+type AuditEntry = {
   source: AuditSource;
   actor: string;
   feature: string;
@@ -24,7 +24,7 @@ export type AuditEntry = {
   ts?: number;
 };
 
-export type AuditItem = {
+type AuditItem = {
   id: number;
   ts: number;
   source: AuditSource;
@@ -44,7 +44,7 @@ export type AuditItem = {
 
 type AuditRow = Omit<AuditItem, 'payload' | 'from'> & { payload: string | null };
 
-export type AuditQuery = {
+type AuditQuery = {
   source?: string;
   actor?: string;
   feature?: string;

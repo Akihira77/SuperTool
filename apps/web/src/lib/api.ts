@@ -9,6 +9,10 @@ export class ApiError extends Error {
   }
 }
 
+export function apiErrorText(err: unknown, fallback: string): string {
+  return err instanceof ApiError ? err.message : fallback;
+}
+
 const BASE = '/api';
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

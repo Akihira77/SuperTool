@@ -43,7 +43,7 @@ const CLEANABLE = new Set([
   'vendor',
 ]);
 
-export type UsageNode = {
+type UsageNode = {
   name: string;
   path: string;
   size: number;
@@ -52,12 +52,12 @@ export type UsageNode = {
   children?: UsageNode[];
 };
 
-export type UsageWarning = {
+type UsageWarning = {
   code: 'timeout' | 'unreadable' | 'truncated' | 'partial';
   path?: string;
 };
 
-export type UsageResult = {
+type UsageResult = {
   root: string;
   total: number;
   scannedAt: number;

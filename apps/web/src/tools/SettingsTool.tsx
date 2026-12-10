@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Card, Icon, Input, PageHeader, Skeleton, cn } from '../components/ui';
-import { api, ApiError } from '../lib/api';
+import { api, apiErrorText, ApiError } from '../lib/api';
 import { bytes, timeAgo } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { useToast } from '../components/toast';
@@ -57,7 +57,7 @@ export default function SettingsTool() {
     api
       .get<Diagnostics>('/diagnostics')
       .then((data) => setDiag(data))
-      .catch((err) => setDiagError(err instanceof ApiError ? err.message : t('settings.diagUnavailable')));
+      .catch((err) => setDiagError(apiErrorText(err, t('settings.diagUnavailable'))));
   };
 
   useEffect(() => {
@@ -105,7 +105,7 @@ export default function SettingsTool() {
       // Database baru punya secret sesi lain: muat ulang supaya login ulang.
       setTimeout(() => location.reload(), 1200);
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : t('settings.restoreError');
+      const message = apiErrorText(err, t('settings.restoreError'));
       setError(message);
       toast(message, 'error');
     } finally {
@@ -147,7 +147,7 @@ export default function SettingsTool() {
       setCookieInfo(JSON.parse(text) as CookieInfo);
       toast(t('settings.cookiesUploaded'), 'ok');
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : t('settings.cookiesError');
+      const message = apiErrorText(err, t('settings.cookiesError'));
       setCookieError(message);
       toast(message, 'error');
     } finally {
@@ -176,7 +176,7 @@ export default function SettingsTool() {
       setCookieInfo((await res.json()) as CookieInfo);
       toast(t('settings.cookiesRemoved'), 'ok');
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : t('settings.cookiesError');
+      const message = apiErrorText(err, t('settings.cookiesError'));
       setCookieError(message);
       toast(message, 'error');
     } finally {

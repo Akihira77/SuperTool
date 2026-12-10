@@ -11,3 +11,6 @@ allowBuilds:
 
 overrides:
   multer: 2.5.0
+  "readdir-glob>minimatch": ^11.0.8
+  "@swc/cli>minimatch": ^11.0.8
+  "@nestjs/cli>glob": ^14.0.6

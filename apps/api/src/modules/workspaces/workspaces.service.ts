@@ -4,11 +4,11 @@ import { stat } from 'node:fs/promises';
 import { all, db, one, run } from '../../common/db';
 import { jailPath } from '../../common/fs-jail';
 
-export type WorkspaceService = { name: string; url: string };
-export type WorkspaceShortcut = { label: string; path: string };
+type WorkspaceService = { name: string; url: string };
+type WorkspaceShortcut = { label: string; path: string };
 
 /** Metadata proyek. Tidak berisi isi .env atau kredensial. */
-export type WorkspaceConfig = {
+type WorkspaceConfig = {
   gitRepo?: string;
   favoriteUrls?: string[];
   services?: WorkspaceService[];
@@ -16,7 +16,7 @@ export type WorkspaceConfig = {
   shortcuts?: WorkspaceShortcut[];
 };
 
-export type Workspace = {
+type Workspace = {
   id: string;
   name: string;
   root: string;

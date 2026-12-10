@@ -7,7 +7,7 @@ import type { IncomingHttpHeaders } from 'node:http';
  */
 
 /** Cookie milik aplikasi: sesi (`st_session`) dan tiket subdomain (`st_proxy`). */
-export const APP_COOKIES = new Set(['st_session', 'st_proxy']);
+const APP_COOKIES = new Set(['st_session', 'st_proxy']);
 
 /** Header yang membawa credential/otorisasi milik Super Tool. */
 const APP_HEADERS = new Set(['authorization', 'proxy-authorization', 'x-st-csrf']);

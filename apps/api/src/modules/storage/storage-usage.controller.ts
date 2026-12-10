@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { StorageUsageService } from './storage-usage.service';
 
 @Controller('storage')
@@ -6,8 +6,14 @@ export class StorageUsageController {
   constructor(private readonly storage: StorageUsageService) {}
 
   @Get('usage')
-  usage(@Query('refresh') refresh?: string) {
-    return this.storage.usage(refresh === '1' || refresh === 'true');
+  usage() {
+    return this.storage.usage(false);
+  }
+
+  @Post('usage/refresh')
+  @HttpCode(200)
+  refreshUsage() {
+    return this.storage.usage(true);
   }
 
   @Post('delete')

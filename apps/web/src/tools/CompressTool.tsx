@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Card, Field, Icon, Input, PageHeader, Select, Spinner, Tabs, cn } from '../components/ui';
-import { api, ApiError, qs } from '../lib/api';
+import { api, apiErrorText, qs } from '../lib/api';
 import { usePaletteIntent } from '../lib/palette';
 import { bytes } from '../lib/format';
 import { useI18n } from '../lib/i18n';
@@ -156,7 +156,7 @@ export default function CompressTool() {
         if (pollRef.current) window.clearInterval(pollRef.current);
         pollRef.current = null;
         setBusy(false);
-        setError(err instanceof ApiError ? err.message : t('err.monitor'));
+        setError(apiErrorText(err, t('err.monitor')));
       }
     }, 700);
   };
@@ -194,7 +194,7 @@ export default function CompressTool() {
       poll(body.jobId);
     } catch (err) {
       setBusy(false);
-      setError(err instanceof ApiError ? err.message : t('err.process'));
+      setError(apiErrorText(err, t('err.process')));
     }
   };
 

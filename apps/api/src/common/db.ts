@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cfg } from '../config';
 import { notifyDatabaseReplaced } from './db-events';
@@ -8,13 +8,23 @@ import { notifyDatabaseReplaced } from './db-events';
  * Semua data aplikasi (akun, catatan, daftar URL, path yang pernah dibuka)
  * disimpan di satu database SQLite. Isi file (nginx, file explorer) tetap di
  * disk — database hanya mencatat path-nya.
- * ponytail: node:sqlite bawaan Node, tanpa dependensi tambahan.
+ * node:sqlite bawaan Node, tanpa dependensi tambahan.
  */
+function chmodBestEffort(path: string, mode: number): void {
+  if (!existsSync(path)) return;
+  try {
+    chmodSync(path, mode);
+  } catch (err) {
+    console.warn('[super-tool] chmod gagal untuk ' + path + ': ' + ((err as NodeJS.ErrnoException).code ?? 'unknown'));
+  }
+}
+
 const file = join(cfg.dataDir, 'super-tool.db');
-mkdirSync(cfg.dataDir, { recursive: true });
+mkdirSync(cfg.dataDir, { recursive: true, mode: 0o700 });
+chmodBestEffort(cfg.dataDir, 0o700);
 
 /** Versi skema yang dipahami build ini; backup dengan versi lebih baru ditolak. */
-export const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 1;
 
 /** Kolom minimum yang dipakai modul aplikasi; DB lama tanpa kolom ini ditolak. */
 const REQUIRED_COLUMNS: Record<string, string[]> = {
@@ -382,7 +392,12 @@ recoverInterruptedRestore();
 
 export let db = new DatabaseSync(file);
 
+// Database berisi hash password, secret sesi, dan token OAuth: kunci akses file.
+chmodBestEffort(file, 0o600);
+
 db.exec('PRAGMA journal_mode = WAL');
+chmodBestEffort(file + '-wal', 0o600);
+chmodBestEffort(file + '-shm', 0o600);
 db.exec('PRAGMA foreign_keys = ON');
 // WAL membolehkan pembaca (SQLite Viewer) jalan bersamaan dengan penulis.
 // busy_timeout mencegah "database is locked" saat keduanya bertabrakan sesaat.
@@ -491,8 +506,10 @@ if (existsSync(file)) {
   try {
     rmSync(backupFile, { force: true });
     db.exec("VACUUM INTO '" + backupFile.replace(/'/g, "''") + "'");
-  } catch {
-    // backup gagal (disk penuh / hak akses): jangan hentikan aplikasi
+    chmodBestEffort(backupFile, 0o600);
+  } catch (err) {
+    // Backup gagal (disk penuh / hak akses): jangan hentikan aplikasi, tapi catat.
+    console.error('[super-tool] backup database saat start gagal', err);
   }
 }
 
@@ -572,7 +589,7 @@ function ensureExtraSchema(target: DatabaseSync): void {
  * Validasi file database sebelum menyentuh database aktif. Hanya baca, jadi
  * file backup tidak berubah. Dipakai juga oleh BackupService saat validasi zip.
  */
-export function validateDatabaseFile(path: string): void {
+function validateDatabaseFile(path: string): void {
   let check: DatabaseSync | null = null;
   try {
     check = new DatabaseSync(path, { readOnly: true });
@@ -622,7 +639,7 @@ function fsyncPath(path: string): void {
   }
 }
 
-export type RestorePhase =
+type RestorePhase =
   | 'replacing'
   | 'uploads-moved'
   | 'uploads-installed'
@@ -632,7 +649,7 @@ export type RestorePhase =
   | 'committed';
 
 /** Titik rollback setelah langkah tertentu selesai; hanya untuk injeksi test. */
-export type RollbackStep =
+type RollbackStep =
   | 'new-db-removed'
   | 'new-wal-removed'
   | 'new-uploads-removed'
@@ -646,7 +663,7 @@ export type RollbackStep =
  * Titik injeksi untuk test fault. Produksi memakai default di bawah.
  * `onPhase` dipanggil setelah journal durable pada tahap tersebut.
  */
-export type RestoreDeps = Partial<{
+type RestoreDeps = Partial<{
   copyFile: (source: string, target: string) => void;
   fsyncFile: (path: string) => void;
   rename: (from: string, to: string) => void;
@@ -674,12 +691,14 @@ export type ReplaceOptions = RestoreDeps & { uploads?: string | null };
  * terjadi pada database yang akan di-commit.
  */
 function revokeSessions(target: DatabaseSync): void {
-  const before = target.prepare('SELECT pv FROM account').get() as { pv?: number } | undefined;
+  const before = target.prepare('SELECT pv, secret FROM account').get() as { pv?: number; secret?: string } | undefined;
   const pv = Number(before?.pv);
   if (!Number.isInteger(pv)) throw new Error('database restore tidak memuat akun');
-  target.exec('UPDATE account SET pv = pv + 1');
-  const after = target.prepare('SELECT pv FROM account').get() as { pv?: number } | undefined;
-  if (Number(after?.pv) !== pv + 1) throw new Error('gagal mencabut sesi pada database restore');
+  target.exec("UPDATE account SET pv = pv + 1, secret = hex(randomblob(32))");
+  const after = target.prepare('SELECT pv, secret FROM account').get() as { pv?: number; secret?: string } | undefined;
+  if (Number(after?.pv) !== pv + 1 || !after?.secret || after.secret === before?.secret) {
+    throw new Error('gagal mencabut sesi pada database restore');
+  }
 }
 
 /** Validasi keadaan akhir database staging: integritas + tepat satu akun. */
@@ -837,6 +856,7 @@ export function replaceDatabase(source: string, deps: ReplaceOptions = {}): { ok
       throw new Error('Gagal memasang database baru');
     }
     installed = true;
+    chmodBestEffort(file, 0o600);
     try {
       io.fsyncDir(cfg.dataDir);
     } catch {

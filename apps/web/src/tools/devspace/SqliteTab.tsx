@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, Empty, Icon, IconButton, Input, Select, Spinner, Textarea, cn } from '../../components/ui';
-import { api, ApiError, qs } from '../../lib/api';
+import { api, apiErrorText, qs } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { bytes } from '../../lib/format';
 
@@ -101,7 +101,7 @@ export default function SqliteTab() {
     try {
       setInfo(await api.get<Info>('/sqlite/info'));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.readDb'));
+      setError(apiErrorText(err, t('err.readDb')));
     }
   }, [t]);
 
@@ -116,7 +116,7 @@ export default function SqliteTab() {
       setOffset(nextOffset);
       setLimit(nextLimit);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.readTable'));
+      setError(apiErrorText(err, t('err.readTable')));
     } finally {
       setBusy(false);
     }
@@ -136,7 +136,7 @@ export default function SqliteTab() {
       setActive('');
       setOffset(0);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('db.queryFail'));
+      setError(apiErrorText(err, t('db.queryFail')));
     } finally {
       setBusy(false);
     }

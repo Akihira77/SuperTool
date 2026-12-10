@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseSync } from 'node:sqlite';
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -8,6 +8,16 @@ import { cfg } from '../../config';
 const MAX_ROWS = 500;
 /** Hanya perintah baca yang boleh lewat. */
 const READ_ONLY = /^(select|with|pragma|explain)\b/i;
+/** Tabel berisi kredensial sesi & token Google: tidak pernah ditampilkan viewer. */
+const HIDDEN_TABLES = new Set(['account', 'google_tokens']);
+const HIDDEN_TABLE_REF = /\b(account|google_tokens)\b/i;
+
+function stripSqlLiterals(sql: string): string {
+  return sql
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/--[^\n]*/g, ' ')
+    .replace(/'(?:[^']|'')*'/g, "''");
+}
 
 type Row = Record<string, unknown>;
 
@@ -18,10 +28,12 @@ function quote(name: string): string {
 /**
  * Penampil database aplikasi (super-tool.db). Selalu dibuka read-only:
  * viewer tidak boleh merusak data yang sedang dipakai proses utama.
- * ponytail: satu koneksi per request, ditutup lagi — DB kecil, tidak perlu pool.
+ * satu koneksi per request, ditutup lagi — DB kecil, tidak perlu pool.
  */
 @Injectable()
 export class SqliteService {
+  private readonly logger = new Logger(SqliteService.name);
+
   private file(): string {
     return join(cfg.dataDir, 'super-tool.db');
   }
@@ -44,9 +56,11 @@ export class SqliteService {
     const info = await stat(this.file()).catch(() => null);
     const db = this.open();
     try {
-      const objects = db
-        .prepare("SELECT name, type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name")
-        .all() as Array<{ name: string; type: string }>;
+      const objects = (
+        db
+          .prepare("SELECT name, type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name")
+          .all() as Array<{ name: string; type: string }>
+      ).filter((item) => !HIDDEN_TABLES.has(item.name.toLowerCase()));
       const tables = objects.map((item) => {
         let rows = 0;
         try {
@@ -63,6 +77,7 @@ export class SqliteService {
   }
 
   async table(name: string, limit = 100, offset = 0) {
+    if (HIDDEN_TABLES.has(String(name).trim().toLowerCase())) throw new NotFoundException('Tabel tidak ditemukan');
     const db = this.open();
     try {
       const exists = db
@@ -93,6 +108,9 @@ export class SqliteService {
     if (text.replace(/;\s*$/, '').includes(';')) {
       throw new BadRequestException('Satu perintah per query');
     }
+    if (HIDDEN_TABLE_REF.test(stripSqlLiterals(text))) {
+      throw new BadRequestException('Tabel tersebut tidak boleh diakses lewat penampil ini');
+    }
     const db = this.open();
     try {
       const rows: Row[] = [];
@@ -109,7 +127,8 @@ export class SqliteService {
       }
       return { columns, rows, total: rows.length, truncated };
     } catch (err) {
-      throw new BadRequestException('SQL gagal: ' + (err as Error).message.slice(0, 160));
+      this.logger.error('Query penampil gagal: ' + (err as Error).message);
+      throw new BadRequestException('SQL gagal dijalankan');
     } finally {
       db.close();
     }

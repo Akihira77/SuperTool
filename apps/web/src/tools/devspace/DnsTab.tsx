@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Card, Input } from '../../components/ui';
-import { api, ApiError, qs } from '../../lib/api';
+import { api, apiErrorText, qs } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
 type Geo = { status?: string; country?: string; regionName?: string; city?: string; isp?: string; org?: string; timezone?: string; query?: string } | null;
@@ -45,7 +45,7 @@ export default function DnsTab() {
       setResult(data);
     } catch (err) {
       setResult(null);
-      setError(err instanceof ApiError ? err.message : t('err.lookup'));
+      setError(apiErrorText(err, t('err.lookup')));
     } finally {
       setBusy(false);
     }

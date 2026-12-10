@@ -7,7 +7,7 @@ import { recentLogs, type LogEntry } from '../../common/log-buffer';
 
 type Disk = { path: string; total: number; free: number; available: number } | null;
 
-export type Diagnostics = {
+type Diagnostics = {
   version: string;
   node: string;
   pid: number;

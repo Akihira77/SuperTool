@@ -1,9 +1,6 @@
 export type ToolSession = {
-  /** Identitas tab; tidak bergantung pada tool. */
   id: string;
-  /** Id tool dari katalog App. */
   tool: string;
-  /** Nama yang bisa diubah user. */
   name: string;
 };
 

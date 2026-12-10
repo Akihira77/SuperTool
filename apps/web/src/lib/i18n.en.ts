@@ -279,6 +279,7 @@ export const EN: Partial<Record<Key, string>> = {
   'palette.act.audit': 'Audit Log',
 
   'common.copied': 'Copied',
+  'common.copyFailed': 'Copy failed',
   'common.saved': 'Saved',
   'common.created': 'Created',
   'common.deleted': 'Deleted',

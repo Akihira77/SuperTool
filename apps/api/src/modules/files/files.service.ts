@@ -31,7 +31,7 @@ const SKIP_DIRS = new Set(['node_modules', '.git', '.cache', '__pycache__', 'dis
 /** Folder berat yang selalu dilewati pencarian isi (grep maupun rg). */
 const SKIP_DIRS_GIT = ['node_modules', '.git', 'dist', '.cache', '.pnpm-store', '__pycache__', '.next'];
 
-export type Entry = {
+type Entry = {
   name: string;
   path: string;
   dir: boolean;
@@ -181,27 +181,33 @@ export class FilesService {
     const path = await jailPath(input);
     const dirents = await readdir(path, { withFileTypes: true });
     const truncated = dirents.length > MAX_ENTRIES;
+    const visible = dirents.slice(0, MAX_ENTRIES);
     const entries: Entry[] = [];
-    for (const dirent of dirents.slice(0, MAX_ENTRIES)) {
-      const full = join(path, dirent.name);
-      let size = 0;
-      let mtime = 0;
-      try {
-        const info = await stat(full);
-        size = info.size;
-        mtime = info.mtimeMs;
-      } catch {
-        // entri tidak terbaca (permission) tetap ditampilkan tanpa metadata
-      }
-      entries.push({
-        name: dirent.name,
-        path: full,
-        dir: dirent.isDirectory(),
-        size: dirent.isDirectory() ? 0 : size,
-        mtime,
-        ext: dirent.isDirectory() ? '' : extname(dirent.name).slice(1).toLowerCase(),
-        hidden: dirent.name.startsWith('.'),
-      });
+    for (let at = 0; at < visible.length; at += 32) {
+      const chunk = await Promise.all(
+        visible.slice(at, at + 32).map(async (dirent) => {
+          const full = join(path, dirent.name);
+          let size = 0;
+          let mtime = 0;
+          try {
+            const info = await stat(full);
+            size = info.size;
+            mtime = info.mtimeMs;
+          } catch {
+            // entri tidak terbaca (permission) tetap ditampilkan tanpa metadata
+          }
+          return {
+            name: dirent.name,
+            path: full,
+            dir: dirent.isDirectory(),
+            size: dirent.isDirectory() ? 0 : size,
+            mtime,
+            ext: dirent.isDirectory() ? '' : extname(dirent.name).slice(1).toLowerCase(),
+            hidden: dirent.name.startsWith('.'),
+          } satisfies Entry;
+        }),
+      );
+      entries.push(...chunk);
     }
     entries.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name, 'id'));
     const parent = cfg.fsRoots.includes(path) ? null : dirname(path);
@@ -481,7 +487,7 @@ export class FilesService {
             size = info.size;
             mtime = info.mtimeMs;
           } catch {
-            // abaikan
+            // entri tak terbaca tetap masuk hasil tanpa metadata
           }
           results.push({
             name: dirent.name,
@@ -528,7 +534,7 @@ export class FilesService {
             bytes += (await stat(full)).size;
             files += 1;
           } catch {
-            // abaikan
+            // berkas tak terbaca dilewati; total ukuran jadi estimasi bawah
           }
         }
       }

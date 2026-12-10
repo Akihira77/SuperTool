@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { EN } from './i18n.en';
 import { ID, type Key } from './i18n.id';
 
-export type Lang = 'id' | 'en';
+type Lang = 'id' | 'en';
 
 const KEY = 'st:lang';
 

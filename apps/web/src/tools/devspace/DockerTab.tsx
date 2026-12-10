@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Badge, Button, Card, Empty, Icon, IconButton, Input, Panel, SegmentedControl, Spinner, cn } from '../../components/ui';
-import { api, ApiError, qs } from '../../lib/api';
+import { api, apiErrorText, qs } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { useConfirm } from '../../components/confirm';
 import { useToast } from '../../components/toast';
@@ -145,7 +145,7 @@ export default function DockerTab() {
           setContainers(result.rows);
         }
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : t('err.docker'));
+        setError(apiErrorText(err, t('err.docker')));
       } finally {
         setBusy(false);
       }
@@ -171,7 +171,7 @@ export default function DockerTab() {
         setComposeDetail(null);
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.docker'));
+      setError(apiErrorText(err, t('err.docker')));
     } finally {
       setComposeBusy(false);
     }
@@ -185,7 +185,7 @@ export default function DockerTab() {
       const detail = await api.get<ComposeDetail>('/dev/compose/project' + qs({ name }));
       setComposeDetail(detail);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.docker'));
+      setError(apiErrorText(err, t('err.docker')));
     } finally {
       setComposeBusy(false);
     }
@@ -198,7 +198,7 @@ export default function DockerTab() {
       const result = await api.get<{ text: string }>('/dev/compose/logs' + qs({ name: composeDetail.name, service }));
       setComposeLogs({ service, text: result.text });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.log'));
+      setError(apiErrorText(err, t('err.log')));
     }
   };
 
@@ -219,7 +219,7 @@ export default function DockerTab() {
       toast(t('docker.composeDone'), 'ok');
       await loadCompose(composeDetail.name);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.dockerAction'));
+      setError(apiErrorText(err, t('err.dockerAction')));
     } finally {
       setComposeBusy(false);
     }
@@ -231,7 +231,7 @@ export default function DockerTab() {
       const result = await api.get<{ text: string }>('/dev/docker' + qs({ view: 'logs', id: container.id }));
       setLogs({ id: container.name, text: result.text });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.log'));
+      setError(apiErrorText(err, t('err.log')));
     }
   };
 
@@ -253,7 +253,7 @@ export default function DockerTab() {
       toast(t(DONE_KEYS[action]), 'ok');
       await load('containers');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.dockerAction'));
+      setError(apiErrorText(err, t('err.dockerAction')));
     } finally {
       setActing(null);
     }

@@ -116,7 +116,7 @@ export function composeDocument(html: string, css: string, js: string): string {
   return doc;
 }
 
-export type ImportedHtml = { path: string; name: string; content: string; truncated: boolean };
+type ImportedHtml = { path: string; name: string; content: string; truncated: boolean };
 
 /** Payload workflow Files → HTML Studio; null berarti ditolak. */
 export function parseImportPayload(payload: unknown): ImportedHtml | null {
@@ -129,7 +129,7 @@ export function parseImportPayload(payload: unknown): ImportedHtml | null {
   return { path: raw.path, name, content: raw.content, truncated: raw.truncated === true };
 }
 
-export type StudioContent = { html: string; css: string; js: string };
+type StudioContent = { html: string; css: string; js: string };
 export type StudioBaseline = StudioContent;
 
 export function createBaseline(html = START_HTML, css = START_CSS, js = START_JS): StudioBaseline {

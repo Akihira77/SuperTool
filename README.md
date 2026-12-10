@@ -143,6 +143,10 @@ Semua lewat environment variable atau file `apps/api/.env` (dimuat dengan `proce
 | `ST_MAX_UPLOAD_BYTES` | `21474836480` (20 GB) | Batas maksimum satu berkas upload di File Explorer/Kompresor |
 | `ST_UPLOAD_IDLE_MS` | `120000` | Body request (upload, proxy, webhook, JSON) wajib mengalir minimal setiap X ms; socket macet ditutup. `0` = mati |
 | `ST_DEV_ORIGIN` | kosong | Origin yang diizinkan CORS saat dev; kosong = CORS mati |
+| `ST_INITIAL_PASSWORD` | kosong | Password awal akun baru. Kosong: `password` khusus bind loopback; di luar loopback password acak dibuat dan dicetak sekali di log start |
+| `ST_DOWNLOAD_TIMEOUT_MS` | `7200000` | Timeout total satu unduhan yt-dlp (ms); nilai tidak valid/≤0 kembali ke default |
+| `ST_DOWNLOAD_MAX_BYTES` | `16GiB` | Ukuran maksimal satu berkas unduhan yt-dlp (mis. `8GiB`); format tidak valid kembali ke default |
+| `ST_YTDLP_VERBOSE` | `0` | `1` = verbose yt-dlp dicatat; default mati agar log bersih |
 | `GOOGLE_CLIENT_ID` | kosong | OAuth client ID Google (Calendar) |
 | `GOOGLE_CLIENT_SECRET` | kosong | OAuth client secret Google |
 | `GOOGLE_REDIRECT_URI` | `http://127.0.0.1:<ST_PORT>/api/calendar/callback` | Redirect URI yang sama persis dengan Google Cloud Console |
@@ -401,7 +405,7 @@ Widget di header (kanan atas, sebelah pemilih proyek) menampilkan hari, tanggal,
 
 Toast di kanan bawah (`components/toast.tsx`): sukses hijau, gagal merah, klik untuk menutup. Durasi 3,5 detik (gagal 6 detik), pesan kembar dalam 1,2 detik digabung.
 
-- **Semua kegagalan aksi** (POST/PUT/DELETE) otomatis jadi toast lewat `lib/api.ts` → `notify()`; error GET tidak di-toast supaya polling tidak berisik.
+- **Kegagalan aksi** (POST/PUT/DELETE) ditampilkan pemanggil sebagai toast dari `catch` masing-masing (`apiErrorText` di `lib/api.ts`); error GET tidak di-toast supaya polling tidak berisik.
 - **Operasi berhasil** memberi toast sendiri: simpan/unggah/rename/hapus di File Explorer, catatan dibuat/dihapus, URL disimpan/dihapus, nginx simpan/hapus/restore, cron tambah/hapus, kompresi selesai, webhook, git stage/unstage.
 
 ## Modal konfirmasi

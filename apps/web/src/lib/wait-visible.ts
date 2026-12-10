@@ -1,5 +1,5 @@
 /** Elemen dianggap siap difokuskan hanya jika benar-benar terlihat. */
-export function isVisible(node: HTMLElement): boolean {
+function isVisible(node: HTMLElement): boolean {
   if (!node.getClientRects().length) return false;
   const style = getComputedStyle(node);
   return style.visibility !== 'hidden' && style.display !== 'none';

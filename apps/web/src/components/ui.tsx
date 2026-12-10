@@ -15,6 +15,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { copyText } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { useMenu } from '../lib/useMenu';
 import { useFocusTrap } from '../lib/useFocusTrap';
@@ -196,11 +197,7 @@ export function CopyButton({
       type="button"
       className={cn('btn', size === 'sm' && 'btn-sm')}
       onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-        } catch {
-          return;
-        }
+        if (!(await copyText(text))) return;
         setDone(true);
         setTimeout(() => setDone(false), 1200);
       }}
@@ -223,7 +220,7 @@ export function Empty({ text, icon, action }: { text: string; icon?: string; act
   );
 }
 
-export type TabItem<T extends string = string> = {
+type TabItem<T extends string = string> = {
   id: T;
   label: string;
   icon?: string;
@@ -304,10 +301,6 @@ export function Spinner() {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Primitives                                                          */
-/* ------------------------------------------------------------------ */
-
 const BUTTON_VARIANTS = {
   default: '',
   primary: 'btn-primary',
@@ -316,7 +309,7 @@ const BUTTON_VARIANTS = {
   danger: 'btn-danger',
 } as const;
 
-export type ButtonVariant = keyof typeof BUTTON_VARIANTS;
+type ButtonVariant = keyof typeof BUTTON_VARIANTS;
 
 export function Button({
   variant = 'default',
@@ -385,7 +378,7 @@ export function IconButton({
   );
 }
 
-export function Tooltip({
+function Tooltip({
   label,
   side = 'bottom',
   className,
@@ -602,7 +595,7 @@ export function Switch({
   );
 }
 
-export type SelectOption<T extends string = string> = {
+type SelectOption<T extends string = string> = {
   value: T;
   label: string;
   disabled?: boolean;
@@ -804,7 +797,9 @@ export function Select<T extends string = string>({
         onClick={() => (open ? close() : openList())}
         onKeyDown={onKeyDown}
         className={cn(
-          'input flex cursor-pointer items-center gap-2 pr-8 text-left',
+          // Ikon chevron ada di dalam flex (bukan absolut), jadi padding kanan
+          // ekstra hanya memakan ruang label pada select sempit.
+          'input flex cursor-pointer items-center gap-2 text-left',
           size === 'sm' && 'min-h-8 py-1 text-[12.5px]',
           triggerClassName,
         )}
@@ -862,7 +857,7 @@ export function Select<T extends string = string>({
   );
 }
 
-export type MenuEntry =
+type MenuEntry =
   | {
       id: string;
       type?: 'item';
@@ -1142,7 +1137,7 @@ const BADGE_TONES = {
   bad: 'border-bad/35 bg-bad/10 text-bad',
 } as const;
 
-export type BadgeTone = keyof typeof BADGE_TONES;
+type BadgeTone = keyof typeof BADGE_TONES;
 
 export function Badge({
   tone = 'neutral',
@@ -1154,22 +1149,6 @@ export function Badge({
   children: ReactNode;
 }) {
   return <span className={cn('badge', BADGE_TONES[tone], className)}>{children}</span>;
-}
-
-export function Pill({
-  tone = 'neutral',
-  className,
-  children,
-}: {
-  tone?: BadgeTone;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <span className={cn('badge rounded-pill px-2.5 py-1 text-[11px]', BADGE_TONES[tone], className)}>
-      {children}
-    </span>
-  );
 }
 
 export function Card({ className, children, ...rest }: HTMLAttributes<HTMLDivElement>) {

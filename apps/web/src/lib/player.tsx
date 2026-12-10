@@ -5,7 +5,7 @@ import { useI18n } from './i18n';
 const RAW = '/api/fs/raw?path=';
 const VOLUME_KEY = 'st:media:volume';
 
-export type Track = { path: string; name: string; ext: string; kind: 'audio' | 'video' };
+type Track = { path: string; name: string; ext: string; kind: 'audio' | 'video' };
 
 type PlayerApi = {
   track: Track | null;

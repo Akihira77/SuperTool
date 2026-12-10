@@ -3,7 +3,7 @@ import { marked } from 'marked';
 
 marked.setOptions({ gfm: true, breaks: true });
 
-export type TaskLabels = { done: string; open: string; code?: string };
+type TaskLabels = { done: string; open: string; code?: string };
 
 const DEFAULT_TASK_LABELS: TaskLabels = {
   done: 'Tugas selesai',
@@ -11,7 +11,7 @@ const DEFAULT_TASK_LABELS: TaskLabels = {
   code: 'Blok kode',
 };
 
-export type MarkdownOptions = {
+type MarkdownOptions = {
   /**
    * Turunkan level heading konten sebanyak ini. Halaman sudah punya `h1`
    * (judul tool), jadi heading dokumen dimulai dari `h2` agar outline screen
@@ -47,6 +47,9 @@ export function renderMarkdown(
         heading.replaceWith(next);
       }
     }
+  }
+  for (const link of template.content.querySelectorAll('a[target="_blank"]')) {
+    link.setAttribute('rel', 'noopener noreferrer');
   }
   const boxes = template.content.querySelectorAll('input[type="checkbox"]');
   for (const box of boxes) {

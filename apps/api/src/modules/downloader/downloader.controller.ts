@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { DownloaderService, type DownloadRequest } from './downloader.service';
@@ -51,15 +51,28 @@ export class DownloaderController {
     await this.run(body ?? {}, res);
   }
 
-  /** Alternatif browser: tautan GET langsung (Content-Disposition memicu Save As). */
+  /** Terbitkan tautan GET bertanda tangan (berlaku 10 menit) untuk dibuka langsung di browser. */
+  @Post('proxy-link')
+  @HttpCode(200)
+  proxyLink(@Body() body: DownloadRequest) {
+    return { url: this.downloader.downloadLink(body ?? {}) };
+  }
+
+  /** Alternatif browser: tautan GET langsung (Content-Disposition memicu Save As), wajib token dari proxy-link. */
   @Get('proxy')
   async proxyGet(
     @Query('url') url: string | undefined,
     @Query('quality') quality: string | undefined,
     @Query('audio') audio: string | undefined,
+    @Query('exp') exp: string | undefined,
+    @Query('t') token: string | undefined,
     @Res() res: Response,
   ) {
-    await this.run({ url, quality, audioOnly: audio === '1' || audio === 'true' }, res);
+    const input: DownloadRequest = { url, quality, audioOnly: audio === '1' || audio === 'true' };
+    if (!this.downloader.verifyDownloadLink(input, exp ?? '', token ?? '')) {
+      throw new BadRequestException('Tautan unduhan tidak valid atau kedaluwarsa. Minta tautan baru dari aplikasi.');
+    }
+    await this.run(input, res);
   }
 
   private async run(input: DownloadRequest, res: Response): Promise<void> {

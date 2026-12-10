@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Badge, Button, Icon, IconButton, Input } from './ui';
-import { api, ApiError } from '../lib/api';
+import { api, apiErrorText } from '../lib/api';
 import { useI18n } from '../lib/i18n';
+import { downloadBlob } from '../lib/format';
 import { useToast } from './toast';
 import { useConfirm } from './confirm';
 import { useProject } from '../lib/project';
@@ -100,7 +101,7 @@ export function WorkspacePanel() {
   const [error, setError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const fail = (err: unknown) => setError(err instanceof ApiError ? err.message : err instanceof Error ? err.message : String(err));
+  const fail = (err: unknown) => setError(apiErrorText(err, err instanceof Error ? err.message : String(err)));
 
   const load = async () => {
     try {
@@ -190,12 +191,7 @@ export function WorkspacePanel() {
   const exportData = async () => {
     try {
       const data = await api.get<unknown>('/workspaces/export');
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = 'workspaces.json';
-      link.click();
-      URL.revokeObjectURL(link.href);
+      downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), 'workspaces.json');
       toast(t('settings.workspaceExported'), 'ok');
     } catch (err) {
       fail(err);

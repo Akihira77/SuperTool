@@ -25,7 +25,7 @@ import { css } from '@codemirror/lang-css';
 import { javascript } from '@codemirror/lang-javascript';
 import { cn } from './ui';
 
-export type EditorLanguage = 'html' | 'css' | 'js';
+type EditorLanguage = 'html' | 'css' | 'js';
 
 /** Kontrak imperatif untuk consumer yang butuh seleksi (toolbar Markdown, menu konteks). */
 export type CodeEditorHandle = {
@@ -34,7 +34,7 @@ export type CodeEditorHandle = {
   setSelection: (from: number, to?: number) => void;
 };
 
-export type CodeEditorContextMenu = {
+type CodeEditorContextMenu = {
   clientX: number;
   clientY: number;
   from: number;

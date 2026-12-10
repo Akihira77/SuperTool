@@ -20,7 +20,7 @@ const FORBIDDEN_HEADERS = new Set([
 ]);
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
-export type LocalRequestOptions = {
+type LocalRequestOptions = {
   method?: string;
   headers?: Record<string, string>;
   body?: string;
@@ -29,7 +29,7 @@ export type LocalRequestOptions = {
   maxRedirects?: number;
 };
 
-export type LocalResponse = {
+type LocalResponse = {
   status: number;
   statusText: string;
   ms: number;
@@ -151,7 +151,7 @@ type StreamOptions = {
 };
 
 /** Titik injeksi test: resolver dan transport bisa diganti tanpa mengubah jalur produksi. */
-export type HttpClientDeps = {
+type HttpClientDeps = {
   resolve?: (url: URL) => Promise<ResolvedAddress>;
   request?: (options: RequestOptions, callback?: (res: import('node:http').IncomingMessage) => void) => ClientRequest;
 };

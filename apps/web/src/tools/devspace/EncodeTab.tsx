@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Card, Checkbox, CopyButton, Field, IconButton, Input, SegmentedControl, Select, Spinner, Textarea } from '../../components/ui';
-import { api, ApiError } from '../../lib/api';
+import { api, apiErrorText } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 
 type Mode = 'konversi' | 'url' | 'html' | 'jwt';
@@ -57,6 +57,8 @@ function transform(mode: Mode, text: string, decode: boolean): string {
   if (mode === 'url') return decode ? decodeURIComponent(text) : encodeURIComponent(text);
   if (mode === 'html') {
     if (decode) {
+      // Textarea yang tidak terpasang ke DOM: parsing RCDATA hanya mendecode
+      // entitas (termasuk entitas HTML5 lengkap), tanpa menjalankan skrip.
       const node = document.createElement('textarea');
       node.innerHTML = text;
       return node.value;
@@ -100,7 +102,7 @@ export default function EncodeTab() {
       const result = await api.post<{ hex: string }>('/dev/hash', { text: input, algo, hmacKey: hmacKey || undefined });
       setHash(result.hex);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.hash'));
+      setError(apiErrorText(err, t('err.hash')));
     } finally {
       setBusy(false);
     }

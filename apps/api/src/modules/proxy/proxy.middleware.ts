@@ -8,6 +8,19 @@ import { streamLocal, type LocalStreamResponse } from '../../common/http-client'
 import { SANDBOX_CSP, upstreamHttpHeaders, upstreamUpgradeHeaders } from './proxy-headers';
 
 export const PROXY_PREFIX = '/api/proxy/b/';
+
+function originMatchesHost(originHeader: string, hostHeader: string): boolean {
+  try {
+    const origin = new URL(originHeader);
+    const host = new URL('http://' + hostHeader);
+    if (origin.hostname.toLowerCase() !== host.hostname.toLowerCase()) return false;
+    if (origin.port === '' || host.port === '') return true;
+    const defaultPort = origin.protocol === 'https:' ? '443' : '80';
+    return origin.port === host.port || origin.port === defaultPort;
+  } catch {
+    return false;
+  }
+}
 const DROP_RESPONSE_HEADERS = new Set([
   'x-frame-options',
   'content-security-policy',
@@ -92,13 +105,6 @@ function proxyTicket(req: IncomingMessage): string | undefined {
   return fromQuery ?? cookieValue(req.headers.cookie, TICKET_COOKIE);
 }
 
-/** URL aplikasi di subdomain proxy (mode yang membuat cookie & path absolut bekerja). */
-export function subdomainUrl(origin: string, port: string): string | null {
-  const token = hexToken(origin);
-  if (token.length > 63) return null;
-  return 'http://' + token + '.localhost' + (port && port !== '80' ? ':' + port : '') + '/';
-}
-
 /** Ubah URL target jadi URL lewat proxy. */
 export function proxyUrl(origin: string, raw: string): string {
   const base = origin.endsWith('/') ? origin : origin + '/';
@@ -110,16 +116,6 @@ export function proxyUrl(origin: string, raw: string): string {
   }
   if (url.origin !== new URL(origin).origin) return raw;
   return PROXY_PREFIX + tokenFor(url.origin) + url.pathname + url.search;
-}
-
-function rewriteHtml(html: string, origin: string, token: string): string {
-  const prefix = PROXY_PREFIX + token;
-  const base = prefix + '/';
-  let out = html;
-  if (out.includes(origin)) out = out.split(origin).join(prefix);
-  out = out.replace(ATTR_ROOT, '$1="' + base).replace(ATTR_ROOT_SINGLE, "$1='" + base);
-  const inject = '<base href="' + base + '">';
-  return HTML_HEAD.test(out) ? out.replace(HTML_HEAD, '<head$1>' + inject) : inject + out;
 }
 
 /** Baca stream sampai batas; null kalau lewat (jangan buffer seluruh respons raksasa). */
@@ -287,6 +283,15 @@ export async function handleProxyRequest(
     res.end(JSON.stringify({ message: 'Permintaan lintas situs ditolak' }));
     return true;
   }
+  // Mode subdomain: asal browser untuk aplikasi dalam proxy selalu host proxy
+  // itu sendiri. Origin asing pada mutasi ditolak walau Sec-Fetch-Site absen.
+  if (unsafe && targetInfo.kind === 'sub' && req.headers.origin && req.headers.host) {
+    if (!originMatchesHost(req.headers.origin, req.headers.host)) {
+      res.writeHead(403, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ message: 'Origin tidak cocok dengan host proxy' }));
+      return true;
+    }
+  }
 
   // Mode subdomain punya cookie sendiri per host, jadi sesi aplikasi tidak ikut.
   // Izinnya tiket bearer yang terikat origin target (diminta frontend setelah login).
@@ -429,7 +434,7 @@ export async function handleProxyRequest(
 }
 
 /** Titik injeksi test: resolver DNS dan factory koneksi TCP. */
-export type UpgradeDeps = {
+type UpgradeDeps = {
   resolve?: (url: URL) => Promise<ResolvedAddress>;
   connect?: (
     options: { host: string; family: 4 | 6; port: number },
@@ -453,6 +458,15 @@ export function handleProxyUpgrade(
     const reason = status === 401 ? 'Unauthorized' : 'Forbidden';
     socket.end('HTTP/1.1 ' + status + ' ' + reason + '\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n' + message);
   };
+
+  // Handshake WS dari browser selalu membawa Origin; mode subdomain menuntut
+  // Origin sama dengan host proxy (menolak CSWSH lintas situs).
+  if (targetInfo.kind === 'sub' && req.headers.origin && req.headers.host) {
+    if (!originMatchesHost(req.headers.origin, req.headers.host)) {
+      refuse(403, 'Origin tidak cocok dengan host proxy');
+      return true;
+    }
+  }
 
   const connectUpstream = async () => {
     let resolved: { address: string; family: 4 | 6 };

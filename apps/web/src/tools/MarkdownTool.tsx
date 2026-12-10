@@ -3,6 +3,7 @@ import { CodeEditor, type CodeEditorHandle } from '../components/CodeEditor';
 import { Button, CopyButton, IconButton, PageHeader, SegmentedControl, Toolbar, cn } from '../components/ui';
 import { useI18n } from '../lib/i18n';
 import { renderMarkdown } from '../lib/markdown';
+import { downloadBlob } from '../lib/format';
 
 const KEY = 'st:markdown';
 const TICK = '\u0060';
@@ -50,12 +51,7 @@ export default function MarkdownTool() {
   }, []);
 
   const download = () => {
-    const blob = new Blob([text], { type: 'text/markdown' });
-    const anchor = document.createElement('a');
-    anchor.href = URL.createObjectURL(blob);
-    anchor.download = 'catatan.md';
-    anchor.click();
-    URL.revokeObjectURL(anchor.href);
+    downloadBlob(new Blob([text], { type: 'text/markdown' }), 'catatan.md');
   };
 
   const upload = async (file: File | undefined) => {

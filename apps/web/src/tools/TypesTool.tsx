@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CodeEditor } from '../components/CodeEditor';
 import { Button, CopyButton, Empty, IconButton, Input, PageHeader } from '../components/ui';
 import { jsonToTs } from '../lib/json2ts';
+import { downloadBlob } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 
 const KEY = 'st:types';
@@ -45,12 +46,7 @@ export default function TypesTool() {
 
   const download = () => {
     if (!result.ok) return;
-    const url = URL.createObjectURL(new Blob([result.output], { type: 'text/plain' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = (root || 'types') + '.ts';
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(new Blob([result.output], { type: 'text/plain' }), (root || 'types') + '.ts');
   };
 
   return (

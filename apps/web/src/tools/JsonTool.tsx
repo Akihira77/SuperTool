@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CodeEditor } from '../components/CodeEditor';
 import { Button, CopyButton, Empty, IconButton, PageHeader } from '../components/ui';
-import { bytes } from '../lib/format';
+import { bytes, downloadBlob } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { highlightJson } from '../lib/highlight';
 
@@ -63,12 +63,7 @@ export default function JsonTool() {
 
   const download = () => {
     if (!pretty) return;
-    const url = URL.createObjectURL(new Blob([pretty], { type: 'application/json' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'data.json';
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(new Blob([pretty], { type: 'application/json' }), 'data.json');
   };
 
   return (

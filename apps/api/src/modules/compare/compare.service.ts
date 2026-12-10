@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { all, db, one, run } from '../../common/db';
 
-export type CompareHistoryItem = {
+type CompareHistoryItem = {
   id: number;
   createdAt: number;
   leftLines: number;

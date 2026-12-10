@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useId, useRef, useState, type R
 import { Button, Dialog, Icon } from './ui';
 import { useI18n } from '../lib/i18n';
 
-export type ConfirmOptions = {
+type ConfirmOptions = {
   title: string;
   message?: string;
   confirmLabel?: string;

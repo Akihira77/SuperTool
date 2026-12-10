@@ -41,9 +41,13 @@ async function bootstrap() {
       res.setHeader('x-frame-options', 'DENY');
       res.setHeader('x-content-type-options', 'nosniff');
       res.setHeader('referrer-policy', 'no-referrer');
+      // Tanpa default-src/script-src/style-src/img-src: dokumen srcdoc HTML Studio
+      // mewarisi CSP induk, jadi direktif ketat di sini mematikan pratinjau
+      // (skrip inline, stylesheet, dan gambar pengguna di dalam studio).
+      // frame-src longgar disengaja: UrlTool/proxy memang membenamkan situs lain.
       res.setHeader(
         'content-security-policy',
-        "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+        "connect-src 'self'; frame-src 'self' * blob: data:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
       );
     }
     next();
@@ -54,7 +58,8 @@ async function bootstrap() {
       one('SELECT 1');
       res.json({ ok: true, uptime: Math.round(process.uptime()) });
     } catch (err) {
-      res.status(503).json({ ok: false, error: (err as Error).message });
+      console.error('[super-tool] health check gagal', err);
+      res.status(503).json({ ok: false, error: 'database unavailable' });
     }
   });
 
@@ -64,7 +69,8 @@ async function bootstrap() {
       .then((handled) => {
         if (!handled) next();
       })
-      .catch(() => {
+      .catch((err) => {
+        console.error('[super-tool] proxy gagal', err);
         if (!res.headersSent) res.statusCode = 502;
         res.end();
       });
@@ -104,9 +110,6 @@ async function bootstrap() {
   // Catat semua request API sebelum parser body; payload dibaca saat respons selesai.
   instance.use('/api', auditHttp(app.get(AuditService)));
 
-  // requestTimeout global dimatikan supaya upload multi-GB tidak diputus di
-  // tengah jalan. Penggantinya bodyIdleGuard di atas; batas ukuran tetap dijaga
-  // di FileInterceptor dan receiver masing-masing.
   app.useBodyParser('json', { limit: '25mb' });
 
   const indexFile = join(cfg.webDist, 'index.html');
@@ -119,9 +122,6 @@ async function bootstrap() {
   }
 
   const server = app.getHttpServer();
-  // Upload multipart berukuran GB tidak boleh diputus requestTimeout 5 menit
-  // bawaan Node. Penggantinya bodyIdleGuard di atas; batas ukuran tetap dijaga
-  // di FileInterceptor.
   server.requestTimeout = 0;
   server.headersTimeout = 120_000;
   server.on('upgrade', (req: any, socket: any, head: Buffer) => {

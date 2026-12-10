@@ -4,7 +4,8 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { randomBytes, scrypt } from 'node:crypto';
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { cfg } from '../../config';
 import { one, run } from '../../common/db';
 import { onDatabaseReplaced } from '../../common/db-events';
 import { signToken, verifyToken } from '../../common/token';
@@ -18,10 +19,16 @@ const MAX_TRACKED_IPS = 2048;
 
 type Account = { salt: string; hash: string; pv: number; must_change: number; secret: string };
 
-export type Session = { mustChange: boolean; exp: number };
+type Session = { mustChange: boolean; exp: number };
 
 /** Hasil policy sesi untuk jalur yang berjalan di luar AuthGuard (proxy HTTP/WS). */
-export type ProxyAccess = 'ok' | 'unauthenticated' | 'password-change-required';
+type ProxyAccess = 'ok' | 'unauthenticated' | 'password-change-required';
+
+function passwordMatches(candidate: string, hash: string): boolean {
+  const a = Buffer.from(candidate);
+  const b = Buffer.from(hash);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 function hashPassword(password: string, salt: string): Promise<string> {
   return new Promise((res, rej) => {
@@ -54,9 +61,11 @@ export class AuthService {
       return saved;
     }
     const salt = randomBytes(16).toString('hex');
+    const loopback = ['127.0.0.1', '::1', 'localhost'].includes(cfg.host);
+    const initialPassword = cfg.initialPassword || (loopback ? DEFAULT_PASSWORD : randomBytes(9).toString('base64url'));
     const created: Account = {
       salt,
-      hash: await hashPassword(DEFAULT_PASSWORD, salt),
+      hash: await hashPassword(initialPassword, salt),
       pv: 1,
       must_change: 1,
       secret: randomBytes(32).toString('hex'),
@@ -73,6 +82,10 @@ export class AuthService {
     );
     const row = one<Account>('SELECT salt, hash, pv, must_change, secret FROM account WHERE id = 1');
     this.cache = row ?? created;
+    if (!loopback && !cfg.initialPassword && row?.hash === created.hash) {
+      // Hanya cetak bila baris tersimpan memang milik kita (bukan pemenang race login lain).
+      console.log('[super-tool] Password awal sementara (segera ganti): ' + initialPassword);
+    }
     return this.cache;
   }
 
@@ -118,7 +131,7 @@ export class AuthService {
     this.assertNotLocked(ip);
     const state = await this.state();
     const candidate = await hashPassword(String(password ?? ''), state.salt);
-    if (candidate !== state.hash) {
+    if (!passwordMatches(candidate, state.hash)) {
       this.fail(ip);
       throw new UnauthorizedException('Password salah');
     }
@@ -129,7 +142,7 @@ export class AuthService {
   async changePassword(current: string, next: string): Promise<{ token: string; mustChange: boolean }> {
     const state = await this.state();
     const currentHash = await hashPassword(String(current ?? ''), state.salt);
-    if (currentHash !== state.hash) throw new UnauthorizedException('Password lama salah');
+    if (!passwordMatches(currentHash, state.hash)) throw new UnauthorizedException('Password lama salah');
     if (typeof next !== 'string' || next.length < 8) {
       throw new BadRequestException('Password baru minimal 8 karakter');
     }
@@ -143,24 +156,34 @@ export class AuthService {
       hash: await hashPassword(next, salt),
       pv: state.pv + 1,
       must_change: 0,
+      // Secret ikut dirotasi: token yang bocor sebelum ganti password mati total,
+      // tidak bisa dimintai ulang hanya dengan pv baru.
+      secret: randomBytes(32).toString('hex'),
     };
     run(
-      'UPDATE account SET salt = ?, hash = ?, pv = ?, must_change = 0 WHERE id = 1',
+      'UPDATE account SET salt = ?, hash = ?, pv = ?, must_change = 0, secret = ? WHERE id = 1',
       updated.salt,
       updated.hash,
       updated.pv,
+      updated.secret,
     );
     this.cache = updated;
     return { token: this.issue(updated), mustChange: false };
   }
 
-  /** Buang entri kedaluwarsa supaya map tidak tumbuh tanpa batas. */
+  /** Buang entri kedaluwarsa; bila masih penuh, eviksi terlama (urutan insert Map), bukan hapus semua. */
   private sweep(now: number): void {
     if (this.attempts.size < MAX_TRACKED_IPS) return;
     for (const [ip, entry] of this.attempts) {
       if (entry.until < now) this.attempts.delete(ip);
     }
-    if (this.attempts.size >= MAX_TRACKED_IPS) this.attempts.clear();
+    for (const [ip, entry] of this.attempts) {
+      if (this.attempts.size < MAX_TRACKED_IPS) break;
+      // Entri yang sedang terkunci tidak boleh terusir: banjir IP baru tidak
+      // boleh menghapus lockout yang masih berjalan.
+      if (entry.count >= MAX_ATTEMPTS && entry.until > now) continue;
+      this.attempts.delete(ip);
+    }
   }
 
   private assertNotLocked(ip: string): void {
@@ -184,7 +207,7 @@ export class AuthService {
   }
 }
 
-export function parseCookie(header: string | undefined, name: string): string | undefined {
+function parseCookie(header: string | undefined, name: string): string | undefined {
   if (!header) return undefined;
   for (const part of header.split(';')) {
     const eq = part.indexOf('=');

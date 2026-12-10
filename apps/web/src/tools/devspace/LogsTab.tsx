@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, CopyButton, Input, Select } from '../../components/ui';
-import { api, ApiError, qs } from '../../lib/api';
+import { api, apiErrorText, qs } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { bytes } from '../../lib/format';
 
@@ -67,7 +67,7 @@ export default function LogsTab() {
       setLines(result.lines);
       setInfo({ size: result.size, path: result.path });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.log'));
+      setError(apiErrorText(err, t('err.log')));
     } finally {
       setBusy(false);
     }
@@ -86,7 +86,7 @@ export default function LogsTab() {
       setInfo({ size: result.size, path: result.path });
     } catch (err) {
       setBusy(false);
-      setError(err instanceof ApiError ? err.message : t('err.log'));
+      setError(apiErrorText(err, t('err.log')));
       return;
     }
     setBusy(false);

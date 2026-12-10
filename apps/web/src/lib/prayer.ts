@@ -10,8 +10,6 @@ export type PrayerSettings = {
   popup: boolean;
 };
 
-export const PRAYER_KEYS: PrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-
 export const PRAYER_LABEL_KEYS: Record<PrayerKey, string> = {
   fajr: 'prayer.subuh',
   dhuhr: 'prayer.dzuhur',
@@ -25,7 +23,7 @@ const CHANGE_EVENT = 'st:prayer-changed';
 const ALERT_LEAD_MS = 5 * 60_000;
 const ALERT_GRACE_MS = 60_000;
 
-export const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
+const DEFAULT_PRAYER_SETTINGS: PrayerSettings = {
   lat: null,
   lon: null,
   label: '',
@@ -131,7 +129,6 @@ export async function computePrayerTimes(lat: number, lon: number, date: Date = 
   ];
 }
 
-/** Jam 24 jam dengan titik dua, tidak bergantung locale. */
 export function formatClock(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
   return pad(date.getHours()) + ':' + pad(date.getMinutes());
@@ -142,7 +139,6 @@ export function duePrayer(times: PrayerTime[], now = Date.now()): PrayerTime | n
   return times.find((item) => now >= item.at.getTime() - ALERT_LEAD_MS && now < item.at.getTime() + ALERT_GRACE_MS) ?? null;
 }
 
-/** Jadwal berikutnya untuk penanda di daftar. */
 export function nextPrayer(times: PrayerTime[], now = Date.now()): PrayerTime | null {
   return times.find((item) => item.at.getTime() > now) ?? null;
 }

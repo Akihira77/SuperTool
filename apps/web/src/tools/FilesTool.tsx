@@ -3,7 +3,7 @@ import { activeWorkspaceRoot, onWorkspace } from '../lib/workspace';
 import { CodeEditor } from '../components/CodeEditor';
 import { VirtualCode } from '../components/VirtualCode';
 import { Badge, Button, CopyButton, Dialog, DropdownMenu, Empty, Icon, IconButton, Input, PageHeader, Select, Spinner, cn } from '../components/ui';
-import { api, ApiError, qs } from '../lib/api';
+import { api, apiErrorText, qs } from '../lib/api';
 import { bytes, timeAgo } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { usePaletteIntent, type FilesSearchPayload } from '../lib/palette';
@@ -171,7 +171,7 @@ export default function FilesTool() {
       setHits(null);
       return result;
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.readFolder'));
+      setError(apiErrorText(err, t('err.readFolder')));
     } finally {
       setBusy(false);
     }
@@ -212,7 +212,7 @@ export default function FilesTool() {
           void loadListing(start);
         }
       })
-      .catch((err) => setError(err instanceof ApiError ? err.message : t('err.loadRoots')));
+      .catch((err) => setError(apiErrorText(err, t('err.loadRoots'))));
   }, [loadListing]);
 
   useEffect(
@@ -230,7 +230,6 @@ export default function FilesTool() {
       const result = await api.get<{ paths: Array<{ path: string; openedAt: number }> }>('/recent?kind=file');
       setRecents(result.paths);
     } catch {
-      // opsional
     }
   };
 
@@ -272,7 +271,7 @@ export default function FilesTool() {
       await loadOffice(office.path);
       setEditing(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.save'));
+      setError(apiErrorText(err, t('err.save')));
     } finally {
       setBusy(false);
     }
@@ -308,7 +307,7 @@ export default function FilesTool() {
       setPreview(false);
       void loadRecents();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.openFile'));
+      setError(apiErrorText(err, t('err.openFile')));
     } finally {
       setBusy(false);
     }
@@ -322,7 +321,7 @@ export default function FilesTool() {
       const data = await api.get<FileData>('/fs/read' + qs({ path: file.path, offset: file.offset + file.returned }));
       setFile({ ...data, text: file.text + data.text });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.openFile'));
+      setError(apiErrorText(err, t('err.openFile')));
     } finally {
       setChunkBusy(false);
     }
@@ -338,7 +337,7 @@ export default function FilesTool() {
       setFile({ ...file, text: draft, size: new Blob([draft]).size });
       setEditing(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.save'));
+      setError(apiErrorText(err, t('err.save')));
     } finally {
       setBusy(false);
     }
@@ -354,7 +353,7 @@ export default function FilesTool() {
       if (office?.path === path) setOffice(null);
       if (listing) await loadListing(listing.path);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('err.delete'));
+      setError(apiErrorText(err, t('err.delete')));
     }
   };
 
@@ -397,7 +396,7 @@ export default function FilesTool() {
       setNameDialog(null);
       await loadListing(listing.path);
     } catch (err) {
-      setNameError(err instanceof ApiError ? err.message : t(nameDialog.mode === 'rename' ? 'err.rename' : 'err.mkdir'));
+      setNameError(apiErrorText(err, t(nameDialog.mode === 'rename' ? 'err.rename' : 'err.mkdir')));
       nameInputRef.current?.focus();
     }
   };
@@ -440,7 +439,7 @@ export default function FilesTool() {
         setResults(null);
         setError(t('files.cancelled'));
       } else {
-        setError(err instanceof ApiError ? err.message : t('files.searchError'));
+        setError(apiErrorText(err, t('files.searchError')));
       }
     } finally {
       if (searchAbort.current === controller) searchAbort.current = null;
@@ -510,7 +509,7 @@ export default function FilesTool() {
       }
       await loadListing(listing.path);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Upload gagal');
+      setError(apiErrorText(err, 'Upload gagal'));
     } finally {
       setBusy(false);
       if (uploadRef.current) uploadRef.current.value = '';

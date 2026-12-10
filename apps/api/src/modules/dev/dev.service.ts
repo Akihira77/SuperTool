@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { execFile } from 'node:child_process';
 import { createHash, createHmac } from 'node:crypto';
 import { promises as dns } from 'node:dns';
@@ -37,6 +37,7 @@ export function safeBranchName(raw: unknown): string {
 
 @Injectable()
 export class DevService {
+  private readonly logger = new Logger(DevService.name);
   hash(input: { text?: string; algo?: string; hmacKey?: string }) {
     const text = String(input?.text ?? '');
     if (text.length > MAX_TEXT) throw new BadRequestException('Teks terlalu besar');
@@ -136,9 +137,14 @@ export class DevService {
       if (!stopped) res.write('data: ' + JSON.stringify(payload) + '\n\n');
     };
 
+    let reading = false;
+    let failures = 0;
     const timer = setInterval(async () => {
+      if (reading) return;
+      reading = true;
       try {
         const info = await stat(abs);
+        failures = 0;
         if (info.size < offset) {
           offset = 0;
           send({ reset: true });
@@ -157,8 +163,14 @@ export class DevService {
           // Read bisa gagal (berkas diputar ulang/rotasi); fd tetap harus ditutup.
           await handle.close().catch(() => undefined);
         }
-      } catch {
-        // berkas sementara tidak bisa dibaca: diamkan
+      } catch (err) {
+        failures += 1;
+        if (failures === 5) {
+          this.logger.warn('Stream log gagal membaca ' + abs + ': ' + (err as Error).message);
+        }
+        if (failures >= 10) stop();
+      } finally {
+        reading = false;
       }
     }, 500);
 
@@ -357,7 +369,6 @@ export class DevService {
     return { ok: true, action: verb, output: (stdout + stderr).trim().slice(0, MAX_COMPOSE_OUTPUT) };
   }
 
-  // ---------- cron ----------
 
   private async cronRaw(): Promise<string> {
     try {
@@ -412,7 +423,6 @@ export class DevService {
     }
   }
 
-  // ---------- DNS ----------
 
   private geoCache = new Map<string, { at: number; data: unknown }>();
 

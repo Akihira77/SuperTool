@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Card, CopyButton, Field, Icon, IconButton, Input, Select, Textarea, cn } from '../../components/ui';
-import { api, ApiError } from '../../lib/api';
+import { api, apiErrorText } from '../../lib/api';
 import { bytes } from '../../lib/format';
 import { useI18n } from '../../lib/i18n';
 
@@ -15,7 +15,7 @@ type Reply = {
   truncated: boolean;
   url: string;
 };
-type Saved = { id: string; name: string; collectionId: string | null; method: string; url: string; headers: Row[]; body: string; updatedAt: number };
+type Saved = { id: string; name: string; collectionId: string | null; method: string; url: string; headers: Row[]; body: string; bodyLength?: number; updatedAt: number };
 type Collection = { id: string; name: string; count: number };
 type Env = { id: string; name: string; variables: Row[] };
 type History = { id: number; ts: number; method: string; url: string; status: number | null; durationMs: number; size: number; error: string | null };
@@ -56,6 +56,7 @@ export default function HttpTab() {
   const [savedQuery, setSavedQuery] = useState('');
   const [saveName, setSaveName] = useState('');
   const [activeSaved, setActiveSaved] = useState('');
+  const savedSeq = useRef(0);
   const [collectionId, setCollectionId] = useState('');
   const [newCollection, setNewCollection] = useState('');
   const [envId, setEnvId] = useState(() => localStorage.getItem(ENV_KEY) ?? '');
@@ -103,22 +104,30 @@ export default function HttpTab() {
       void refresh();
     } catch (err) {
       setReply(null);
-      setError(err instanceof ApiError ? err.message : 'Request gagal');
+      setError(apiErrorText(err, 'Request gagal'));
     } finally {
       setBusy(false);
     }
   };
 
-  const loadSaved = (item: Saved) => {
-    setMethod(item.method);
-    setUrl(item.url);
-    setHeaders(item.headers.length ? item.headers : [{ key: '', value: '' }]);
-    setBody(item.body);
-    setSaveName(item.name);
-    setCollectionId(item.collectionId ?? '');
-    setActiveSaved(item.id);
-    setReply(null);
-    setError('');
+  const loadSaved = async (item: Saved) => {
+    const seq = ++savedSeq.current;
+    try {
+      const full = await api.get<Saved>('/dev/http/saved/' + encodeURIComponent(item.id));
+      if (savedSeq.current !== seq) return;
+      setMethod(full.method);
+      setUrl(full.url);
+      setHeaders(full.headers.length ? full.headers : [{ key: '', value: '' }]);
+      setBody(full.body);
+      setSaveName(full.name);
+      setCollectionId(full.collectionId ?? '');
+      setActiveSaved(full.id);
+      setReply(null);
+      setError('');
+    } catch (err) {
+      if (savedSeq.current !== seq) return;
+      setError(apiErrorText(err, 'Gagal memuat request tersimpan'));
+    }
   };
 
   const saveRequest = async () => {
@@ -136,7 +145,7 @@ export default function HttpTab() {
       setSaveName(savedItem.name);
       await refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan request');
+      setError(apiErrorText(err, 'Gagal menyimpan request'));
     }
   };
 
@@ -154,7 +163,7 @@ export default function HttpTab() {
       setCollectionId(created.id);
       await refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal membuat koleksi');
+      setError(apiErrorText(err, 'Gagal membuat koleksi'));
     }
   };
 
@@ -171,7 +180,7 @@ export default function HttpTab() {
       localStorage.setItem(ENV_KEY, savedEnv.id);
       await refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan environment');
+      setError(apiErrorText(err, 'Gagal menyimpan environment'));
     }
   };
 
@@ -270,7 +279,7 @@ export default function HttpTab() {
                 label={t('common.delete')}
                 tone="danger"
                 size="sm"
-                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                className="[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100"
                 onClick={() => void removeSaved(item)}
               />
             </div>

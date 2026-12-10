@@ -14,7 +14,7 @@ const IMAGE_EXT = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'tif', 'tiff'])
 const PDF_EXT = new Set(['pdf']);
 const CONVERT_TARGETS = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);
 const MAX_PDF_FALLBACK = 50 * 1024 * 1024;
-const GS_TIMEOUT_MS = 2 * 60 * 60 * 1000;
+const GS_TIMEOUT_MS = 30 * 60 * 1000;
 const GS_MAX_BUFFER = 4 * 1024 * 1024;
 
 export type CompressResult = {
@@ -36,15 +36,6 @@ type JobState = {
   error?: string;
 };
 
-function friendlyMessage(err: unknown, fallback: string): string {
-  const message = String((err as Error)?.message ?? err ?? '');
-  if (/password|encrypted|encrypt/i.test(message)) return 'Berkas terkunci password, tidak bisa diproses.';
-  if (/invalid pdf|failed to parse|cannot parse|corrupt/i.test(message)) return 'PDF rusak atau tidak bisa dibaca.';
-  if (/unsupported image format|unsupported image|input buffer/i.test(message)) return 'Format gambar tidak didukung atau berkas rusak.';
-  if (/bukan berkas zip|zip/i.test(message)) return 'Berkas office rusak atau bukan format yang didukung.';
-  return fallback + (message ? ' (' + message.slice(0, 140) + ')' : '');
-}
-
 const POWERED = ['gs', 'pdftoppm'] as const;
 type Tool = (typeof POWERED)[number];
 
@@ -60,10 +51,16 @@ export class CompressService {
       run: (payload) => this.runImage(String(payload.input ?? ''), (payload.options ?? {}) as { quality?: number; maxWidth?: number; format?: string }),
     });
     jobs.register('compress:pdf', {
-      run: (payload) => this.serializePdf(() => this.runPdf(String(payload.input ?? ''), (payload.options ?? {}) as { mode?: string })),
+      cancellable: true,
+      run: (payload, ctx) =>
+        this.serializePdf(ctx.signal, () =>
+          this.runPdf(String(payload.input ?? ''), (payload.options ?? {}) as { mode?: string }, ctx.signal),
+        ),
     });
     jobs.register('compress:convert', {
-      run: (payload) => this.runConvert(String(payload.input ?? ''), (payload.options ?? {}) as { target?: string; quality?: number; dpi?: number }),
+      cancellable: true,
+      run: (payload, ctx) =>
+        this.runConvert(String(payload.input ?? ''), (payload.options ?? {}) as { target?: string; quality?: number; dpi?: number }, ctx.signal),
     });
   }
 
@@ -124,7 +121,7 @@ export class CompressService {
     return this.startJob('compress:pdf', 'kompres pdf', { input, options });
   }
 
-  private serializePdf<T>(work: () => Promise<T>): Promise<T> {
+  private serializePdf<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
     const previous = this.pdfQueue;
     let release!: () => void;
     this.pdfQueue = new Promise<void>((resolve) => {
@@ -132,6 +129,7 @@ export class CompressService {
     });
     return previous.then(async () => {
       try {
+        if (signal.aborted) throw new Error('Dibatalkan');
         return await work();
       } finally {
         release();
@@ -170,7 +168,7 @@ export class CompressService {
     return this.result(source, dest);
   }
 
-  private async runPdf(input: string, options: { mode?: string }): Promise<CompressResult> {
+  private async runPdf(input: string, options: { mode?: string }, signal?: AbortSignal): Promise<CompressResult> {
     const source = await jailPath(input);
     if (!PDF_EXT.has(extname(source).slice(1).toLowerCase())) throw new BadRequestException('Bukan berkas PDF');
     const info = await stat(source);
@@ -197,7 +195,7 @@ export class CompressService {
             '-sOutputFile=' + temp,
             source,
           ],
-          { timeout: GS_TIMEOUT_MS, maxBuffer: GS_MAX_BUFFER },
+          { timeout: GS_TIMEOUT_MS, maxBuffer: GS_MAX_BUFFER, signal },
         );
         await rename(temp, dest);
       } catch (err) {
@@ -214,6 +212,7 @@ export class CompressService {
         'PDF >50 MB membutuhkan ghostscript. Pasang ghostscript lalu coba lagi (lihat README bagian Alat eksternal).',
       );
     }
+    if (signal?.aborted) throw new Error('Dibatalkan');
     const bytes = await readFile(source);
     const doc = await PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: false });
     await writeFile(dest, await doc.save({ useObjectStreams: true, addDefaultPage: false }));
@@ -224,7 +223,12 @@ export class CompressService {
     );
   }
 
-  private async runConvert(input: string, options: { target?: string; quality?: number; dpi?: number }): Promise<CompressResult> {
+  private async runConvert(
+    input: string,
+    options: { target?: string; quality?: number; dpi?: number },
+    signal?: AbortSignal,
+  ): Promise<CompressResult> {
+    if (signal?.aborted) throw new Error('Dibatalkan');
     const source = await jailPath(input);
     const ext = extname(source).slice(1).toLowerCase();
     const target = String(options.target ?? '').toLowerCase();
@@ -232,17 +236,18 @@ export class CompressService {
 
     if (target === 'pdf') {
       if (!IMAGE_EXT.has(ext)) throw new BadRequestException('Ke PDF hanya untuk berkas gambar');
-      return this.imageToPdf(source, options.quality);
+      return this.imageToPdf(source, options.quality, signal);
     }
     if (PDF_EXT.has(ext)) {
       if (!['jpg', 'jpeg', 'png', 'webp'].includes(target)) throw new BadRequestException('PDF hanya bisa dikonversi ke gambar');
-      return this.pdfToImage(source, target, options.dpi);
+      return this.pdfToImage(source, target, options.dpi, signal);
     }
     if (!IMAGE_EXT.has(ext)) throw new BadRequestException('Konversi ini belum didukung');
-    return this.imageToImage(source, target, options.quality);
+    return this.imageToImage(source, target, options.quality, signal);
   }
 
-  private async imageToPdf(source: string, quality = 80): Promise<CompressResult> {
+  private async imageToPdf(source: string, quality = 80, signal?: AbortSignal): Promise<CompressResult> {
+    if (signal?.aborted) throw new Error('Dibatalkan');
     const ext = extname(source).slice(1).toLowerCase();
     const doc = await PDFDocument.create();
     let embedded;
@@ -262,7 +267,7 @@ export class CompressService {
     return this.result(source, dest, 'Gambar dijadikan PDF');
   }
 
-  private async pdfToImage(source: string, target: string, dpi = 150): Promise<CompressResult> {
+  private async pdfToImage(source: string, target: string, dpi = 150, signal?: AbortSignal): Promise<CompressResult> {
     const tools = await this.detect();
     if (!tools.pdftoppm) {
       throw new BadRequestException('Konversi PDF ke gambar butuh poppler-utils (pdftoppm). Lihat README.');
@@ -273,7 +278,7 @@ export class CompressService {
     if (target === 'jpg' || target === 'jpeg') args.push('-jpeg');
     else if (target === 'png') args.push('-png');
     else args.push('-png');
-    await exec('pdftoppm', [...args, source, prefix], { timeout: 300_000, maxBuffer: 4 * 1024 * 1024 });
+    await exec('pdftoppm', [...args, source, prefix], { timeout: 300_000, maxBuffer: 4 * 1024 * 1024, signal });
 
     let first = prefix + '-1.png';
     if (target === 'jpg' || target === 'jpeg') first = prefix + '-1.jpg';
@@ -285,7 +290,8 @@ export class CompressService {
     return this.result(source, first, 'Halaman PDF dipecah jadi gambar (' + pages + ' halaman pertama)');
   }
 
-  private async imageToImage(source: string, target: string, quality = 85): Promise<CompressResult> {
+  private async imageToImage(source: string, target: string, quality = 85, signal?: AbortSignal): Promise<CompressResult> {
+    if (signal?.aborted) throw new Error('Dibatalkan');
     const format = target === 'jpeg' ? 'jpg' : target;
     let pipeline = sharp(source, { failOn: 'none' }).rotate();
     if (format === 'png') pipeline = pipeline.png({ compressionLevel: 9 });
